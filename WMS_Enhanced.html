@@ -1,0 +1,2466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WMS PRO — Warehouse Management System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/@zxing/library@0.19.1/umd/index.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Courier New',monospace;background:#0a0e1a;color:#e2e8f0;min-height:100vh}
+.screen{display:none;min-height:100vh}
+.screen.active{display:flex;flex-direction:column}
+
+/* ─── LOGIN ─── */
+#loginScreen{align-items:center;justify-content:center;background:#0a0e1a}
+.login-box{background:#111827;border:1px solid #1e3a5f;border-radius:12px;padding:40px;width:390px;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+.login-logo{text-align:center;margin-bottom:32px}
+.login-logo .brand{font-size:24px;font-weight:700;color:#38bdf8;letter-spacing:4px}
+.login-logo .sub{font-size:10px;color:#64748b;letter-spacing:3px;margin-top:6px}
+.login-box label{display:block;font-size:10px;color:#94a3b8;letter-spacing:1px;margin-bottom:5px}
+.login-box input{width:100%;background:#0d1829;border:1px solid #1e3a5f;border-radius:6px;padding:11px 12px;color:#e2e8f0;font-family:inherit;font-size:14px;margin-bottom:16px;outline:none;transition:.2s}
+.login-box input:focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.1)}
+.btn-primary{width:100%;background:#0369a1;border:none;border-radius:6px;padding:12px;color:#fff;font-family:inherit;font-size:13px;font-weight:700;letter-spacing:2px;cursor:pointer;transition:.2s}
+.btn-primary:hover{background:#0284c7}
+.login-error{color:#f87171;font-size:11px;text-align:center;margin-top:10px;display:none;padding:8px;background:#3f1212;border-radius:4px}
+.login-hint{font-size:11px;color:#475569;text-align:center;margin-top:20px;line-height:1.8;border-top:1px solid #1e2d40;padding-top:16px}
+.login-hint b{color:#94a3b8}
+
+/* ─── TOP BAR ─── */
+.topbar{background:#111827;border-bottom:1px solid #1e3a5f;padding:0 24px;height:54px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.topbar-brand{font-size:16px;font-weight:700;color:#38bdf8;letter-spacing:3px}
+.topbar-badge{background:#0c2a4a;border:1px solid #1e3a5f;border-radius:4px;padding:3px 10px;font-size:10px;color:#64748b;letter-spacing:2px;margin-left:10px}
+.topbar-right{display:flex;align-items:center;gap:14px}
+.topbar-user{font-size:12px;color:#94a3b8}
+.topbar-clock{font-size:11px;color:#475569}
+.btn-logout{background:transparent;border:1px solid #1e3a5f;border-radius:4px;padding:6px 14px;color:#94a3b8;font-family:inherit;font-size:11px;cursor:pointer;letter-spacing:1px;transition:.2s}
+.btn-logout:hover{border-color:#ef4444;color:#f87171}
+
+/* ─── NAV ─── */
+.nav-tabs{background:#0d1829;border-bottom:1px solid #1e3a5f;padding:0 24px;display:flex;gap:0;flex-shrink:0}
+.nav-tab{background:transparent;border:none;border-bottom:2px solid transparent;padding:14px 22px;color:#64748b;font-family:inherit;font-size:11px;letter-spacing:2px;cursor:pointer;transition:.2s}
+.nav-tab:hover{color:#94a3b8}
+.nav-tab.active{border-bottom-color:#38bdf8;color:#38bdf8}
+
+/* ─── MAIN CONTENT ─── */
+.content{flex:1;padding:24px;overflow-y:auto}
+
+/* ─── SCAN PAGE ─── */
+.scan-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.panel{background:#111827;border:1px solid #1e3a5f;border-radius:10px;padding:22px}
+.panel-title{font-size:10px;color:#38bdf8;letter-spacing:3px;margin-bottom:18px;border-bottom:1px solid #1e3a5f;padding-bottom:12px;display:flex;align-items:center;gap:8px}
+.panel-title::before{content:'';width:6px;height:6px;background:#38bdf8;border-radius:50%;display:inline-block}
+.scan-input-wrap{margin-bottom:14px}
+.scan-input-wrap label{display:block;font-size:10px;color:#64748b;letter-spacing:1px;margin-bottom:5px}
+.scan-input{width:100%;background:#0d1829;border:1px solid #1e3a5f;border-radius:6px;padding:11px 12px;color:#e2e8f0;font-family:inherit;font-size:13px;outline:none;transition:.2s}
+.scan-input:focus{border-color:#38bdf8}
+.scan-input.found{border-color:#22c55e;background:#0a1f0f}
+.scan-input.notfound{border-color:#ef4444;background:#1f0a0a}
+.sku-result{background:#0d1829;border:1px solid #1e3a5f;border-radius:8px;padding:16px;margin-bottom:16px;min-height:88px;transition:.3s}
+.sku-result.found{border-color:#22c55e}
+.sku-name{font-size:13px;color:#e2e8f0;font-weight:600;margin-bottom:8px;line-height:1.4}
+.sku-meta{display:flex;gap:8px;flex-wrap:wrap}
+.sku-tag{font-size:10px;color:#94a3b8;background:#1a2540;padding:3px 8px;border-radius:3px;letter-spacing:1px}
+.sku-rack{font-size:10px;color:#38bdf8;background:#0c2a4a;padding:3px 8px;border-radius:3px;font-weight:600}
+.placeholder{color:#475569;font-size:12px;line-height:1.6}
+.num-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.btn-add{width:100%;background:#065f46;border:1px solid #059669;border-radius:6px;padding:12px;color:#6ee7b7;font-family:inherit;font-size:12px;font-weight:700;letter-spacing:2px;cursor:pointer;transition:.2s}
+.btn-add:hover{background:#047857}
+.btn-add:disabled{opacity:.35;cursor:not-allowed}
+
+/* ─── SCAN LOG ─── */
+.scan-log{max-height:400px;overflow-y:auto}
+.scan-log::-webkit-scrollbar{width:4px}
+.scan-log::-webkit-scrollbar-track{background:#0d1829}
+.scan-log::-webkit-scrollbar-thumb{background:#1e3a5f;border-radius:2px}
+.log-item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #111827;gap:8px}
+.log-item:last-child{border-bottom:none}
+.log-sku{color:#38bdf8;font-size:10px;letter-spacing:1px}
+.log-name{color:#e2e8f0;font-size:11px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.log-meta{display:flex;gap:6px;flex-shrink:0;align-items:center}
+.log-qty{background:#0c2a4a;border:1px solid #1e3a5f;border-radius:3px;padding:3px 7px;color:#38bdf8;font-size:10px;white-space:nowrap}
+.log-del{background:transparent;border:1px solid #3f1212;border-radius:3px;padding:3px 7px;color:#f87171;font-size:10px;cursor:pointer;transition:.2s}
+.log-del:hover{background:#3f1212}
+.empty-state{color:#475569;font-size:12px;text-align:center;padding:32px 0;line-height:2}
+
+/* ─── INVENTORY TABLE ─── */
+.table-controls{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.search-input{background:#0d1829;border:1px solid #1e3a5f;border-radius:6px;padding:9px 12px;color:#e2e8f0;font-family:inherit;font-size:12px;outline:none;width:250px;transition:.2s}
+.search-input:focus{border-color:#38bdf8}
+.filter-select{background:#0d1829;border:1px solid #1e3a5f;border-radius:6px;padding:9px 10px;color:#94a3b8;font-family:inherit;font-size:11px;outline:none;cursor:pointer}
+.btn-export{background:#1a3a2a;border:1px solid #16a34a;border-radius:6px;padding:9px 18px;color:#4ade80;font-family:inherit;font-size:11px;letter-spacing:1px;cursor:pointer;transition:.2s;margin-left:auto}
+.btn-export:hover{background:#166534}
+.table-wrap{background:#111827;border:1px solid #1e3a5f;border-radius:10px;overflow:hidden}
+.inv-table{width:100%;border-collapse:collapse;font-size:12px}
+.inv-table th{background:#0d1829;color:#64748b;font-size:10px;letter-spacing:1px;padding:12px 14px;text-align:left;border-bottom:1px solid #1e3a5f;font-weight:500}
+.inv-table td{padding:11px 14px;border-bottom:1px solid #111827;color:#94a3b8;vertical-align:middle}
+.inv-table tr:last-child td{border-bottom:none}
+.inv-table tr:hover td{background:#0d1829}
+.td-name{color:#e2e8f0!important;max-width:300px}
+.td-part{color:#38bdf8!important;font-size:11px}
+.td-qty{color:#4ade80!important;font-weight:700}
+.td-rack{color:#a78bfa!important;font-size:11px}
+.td-boxes{color:#fbbf24!important;font-weight:600}
+.badge{display:inline-block;font-size:9px;padding:2px 7px;border-radius:3px;letter-spacing:1px;margin-right:4px;font-weight:600}
+.badge-bc{background:#0c1e35;color:#7dd3fc;border:1px solid #164e63}
+.badge-dw{background:#1a1035;color:#c4b5fd;border:1px solid #312e81}
+.badge-pw{background:#0c2a1a;color:#86efac;border:1px solid #14532d}
+.badge-cs{background:#2a1500;color:#fdba74;border:1px solid #7c2d12}
+.badge-wt{background:#2a0a2a;color:#f0abfc;border:1px solid #6b21a8}
+.badge-bw{background:#1e2a00;color:#bef264;border:1px solid #3f6212}
+.badge-be{background:#2a1a00;color:#fcd34d;border:1px solid #78350f}
+.badge-pt{background:#002a2a;color:#5eead4;border:1px solid #134e4a}
+.badge-ot{background:#1e1e1e;color:#94a3b8;border:1px solid #374151}
+.pagination{display:flex;align-items:center;gap:8px;margin-top:16px;justify-content:flex-end;font-size:11px;color:#64748b}
+.pg-btn{background:#0d1829;border:1px solid #1e3a5f;border-radius:4px;padding:5px 12px;color:#94a3b8;cursor:pointer;font-family:inherit;font-size:11px;transition:.2s}
+.pg-btn:hover:not(:disabled){border-color:#38bdf8;color:#38bdf8}
+.pg-btn:disabled{opacity:.3;cursor:not-allowed}
+.pg-num{padding:4px 8px;border-radius:4px;background:#0c2a4a;color:#38bdf8;font-size:11px}
+
+/* ─── DASHBOARD ─── */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.stat-card{background:#111827;border:1px solid #1e3a5f;border-radius:10px;padding:18px 20px;transition:.2s}
+.stat-card:hover{border-color:#38bdf8}
+.stat-label{font-size:10px;color:#64748b;letter-spacing:2px;margin-bottom:8px}
+.stat-value{font-size:30px;font-weight:700;color:#38bdf8;line-height:1}
+.stat-sub{font-size:10px;color:#475569;margin-top:6px;letter-spacing:1px}
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.cat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cat-item{background:#0d1829;border:1px solid #1e3a5f;border-radius:6px;padding:14px;text-align:center}
+.cat-val{font-size:24px;font-weight:700}
+.cat-lbl{font-size:9px;color:#64748b;letter-spacing:1px;margin-top:4px}
+.rack-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:11px}
+.rack-label{color:#38bdf8;width:130px;flex-shrink:0;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rack-bar-track{flex:1;background:#0d1829;border-radius:3px;height:10px;overflow:hidden}
+.rack-bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#0369a1,#38bdf8);transition:width .4s}
+.rack-count{color:#94a3b8;width:28px;text-align:right;font-size:10px}
+
+/* ─── TOAST ─── */
+.toast{position:fixed;bottom:28px;right:28px;background:#065f46;border:1px solid #059669;border-radius:8px;padding:12px 18px;color:#6ee7b7;font-size:12px;font-family:'Courier New',monospace;letter-spacing:1px;display:none;z-index:9999;animation:slideIn .3s ease;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+.toast.error{background:#3f1212;border-color:#dc2626;color:#fca5a5}
+.toast.info{background:#0c2a4a;border-color:#38bdf8;color:#7dd3fc}
+@keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:none;opacity:1}}
+
+/* ─── EDIT MODAL ─── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:1000}
+.modal-overlay.open{display:flex}
+.modal{background:#111827;border:1px solid #1e3a5f;border-radius:12px;padding:28px;width:420px;box-shadow:0 16px 60px rgba(0,0,0,.6)}
+.modal-title{font-size:11px;color:#38bdf8;letter-spacing:2px;margin-bottom:20px}
+.modal-btns{display:flex;gap:10px;margin-top:20px}
+.btn-cancel{flex:1;background:transparent;border:1px solid #1e3a5f;border-radius:6px;padding:10px;color:#94a3b8;font-family:inherit;font-size:12px;cursor:pointer}
+.btn-cancel:hover{border-color:#94a3b8}
+.btn-save{flex:1;background:#0369a1;border:none;border-radius:6px;padding:10px;color:#fff;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.btn-save:hover{background:#0284c7}
+
+/* ─── SCROLLBAR ─── */
+.content::-webkit-scrollbar{width:5px}
+.content::-webkit-scrollbar-track{background:#0a0e1a}
+.content::-webkit-scrollbar-thumb{background:#1e3a5f;border-radius:3px}
+
+
+/* ─── CAMERA SCANNER ─── */
+.scanner-modal{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:2000;flex-direction:column;gap:16px}
+.scanner-modal.open{display:flex}
+.scanner-box{position:relative;width:340px;height:260px;border-radius:12px;overflow:hidden;border:2px solid #38bdf8;box-shadow:0 0 40px rgba(56,189,248,.3)}
+.scanner-box video{width:100%;height:100%;object-fit:cover}
+.scanner-overlay{position:absolute;inset:0;pointer-events:none}
+.scanner-line{position:absolute;left:10%;right:10%;top:50%;height:2px;background:linear-gradient(90deg,transparent,#38bdf8,transparent);animation:scanLine 2s infinite}
+@keyframes scanLine{0%{top:20%}50%{top:80%}100%{top:20%}}
+.scanner-corner{position:absolute;width:24px;height:24px;border-color:#38bdf8;border-style:solid}
+.scanner-corner.tl{top:10px;left:10px;border-width:3px 0 0 3px}
+.scanner-corner.tr{top:10px;right:10px;border-width:3px 3px 0 0}
+.scanner-corner.bl{bottom:10px;left:10px;border-width:0 0 3px 3px}
+.scanner-corner.br{bottom:10px;right:10px;border-width:0 3px 3px 0}
+.scanner-status{color:#e2e8f0;font-size:12px;letter-spacing:2px;text-align:center}
+.scanner-status b{color:#38bdf8}
+.btn-scanner-close{background:#3f1212;border:1px solid #dc2626;border-radius:6px;padding:10px 28px;color:#f87171;font-family:inherit;font-size:12px;letter-spacing:2px;cursor:pointer;transition:.2s}
+.btn-scanner-close:hover{background:#7f1d1d}
+.btn-scan-camera{background:#0c2a4a;border:1px solid #38bdf8;border-radius:6px;padding:11px 18px;color:#38bdf8;font-family:inherit;font-size:11px;letter-spacing:2px;cursor:pointer;transition:.2s;display:flex;align-items:center;gap:8px;margin-bottom:14px;width:100%;justify-content:center}
+.btn-scan-camera:hover{background:#1e3a5f}
+
+/* ─── ADMIN PANEL ─── */
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
+.admin-section{background:#111827;border:1px solid #1e3a5f;border-radius:10px;padding:22px}
+.admin-section-title{font-size:10px;color:#f59e0b;letter-spacing:3px;margin-bottom:18px;border-bottom:1px solid #1e3a5f;padding-bottom:12px;display:flex;align-items:center;gap:8px}
+.admin-section-title::before{content:'';width:6px;height:6px;background:#f59e0b;border-radius:50%;display:inline-block}
+.user-row{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#0d1829;border-radius:6px;margin-bottom:8px;border:1px solid #1e3a5f}
+.user-name{color:#e2e8f0;font-size:12px;font-weight:600}
+.user-role-badge{font-size:9px;padding:2px 8px;border-radius:3px;letter-spacing:1px;font-weight:600}
+.role-admin{background:#451a03;color:#fbbf24;border:1px solid #92400e}
+.role-warehouse{background:#0c2a4a;color:#38bdf8;border:1px solid #1e3a5f}
+.role-viewer{background:#1e2a00;color:#a3e635;border:1px solid #3f6212}
+.user-actions{display:flex;gap:6px}
+.btn-user-action{background:transparent;border:1px solid #1e3a5f;border-radius:3px;padding:4px 10px;color:#94a3b8;font-family:inherit;font-size:10px;cursor:pointer;letter-spacing:1px;transition:.2s}
+.btn-user-action:hover{border-color:#38bdf8;color:#38bdf8}
+.btn-user-del{border-color:#3f1212!important;color:#f87171!important}
+.btn-user-del:hover{background:#3f1212!important;border-color:#dc2626!important}
+.stat-mini{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.stat-mini-card{flex:1;min-width:80px;background:#0d1829;border:1px solid #1e3a5f;border-radius:6px;padding:10px;text-align:center}
+.stat-mini-val{font-size:20px;font-weight:700;color:#f59e0b}
+.stat-mini-lbl{font-size:9px;color:#64748b;letter-spacing:1px;margin-top:2px}
+.btn-admin-action{background:#0c2a1a;border:1px solid #059669;border-radius:6px;padding:9px 16px;color:#6ee7b7;font-family:inherit;font-size:11px;letter-spacing:1px;cursor:pointer;transition:.2s;width:100%;margin-bottom:8px;text-align:left}
+.btn-admin-action:hover{background:#065f46}
+.btn-admin-danger{background:#3f1212;border:1px solid #dc2626;border-radius:6px;padding:9px 16px;color:#f87171;font-family:inherit;font-size:11px;letter-spacing:1px;cursor:pointer;transition:.2s;width:100%;margin-bottom:8px;text-align:left}
+.btn-admin-danger:hover{background:#7f1d1d}
+.add-user-form{background:#0d1829;border:1px solid #1e3a5f;border-radius:8px;padding:16px;margin-top:14px}
+.add-user-form label{display:block;font-size:10px;color:#64748b;letter-spacing:1px;margin-bottom:4px}
+.add-user-form input,.add-user-form select{width:100%;background:#0a0e1a;border:1px solid #1e3a5f;border-radius:4px;padding:8px 10px;color:#e2e8f0;font-family:inherit;font-size:12px;margin-bottom:10px;outline:none;transition:.2s}
+.add-user-form input:focus,.add-user-form select:focus{border-color:#f59e0b}
+.add-user-form select{color:#94a3b8}
+
+/* ─── DISPATCH / ISSUE LOG ─── */
+.dispatch-row{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:14px}
+.dispatch-row .scan-input-wrap{flex:1;min-width:130px;margin-bottom:0}
+.dispatch-log-item{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:#0d1829;border-radius:6px;margin-bottom:6px;border:1px solid #1e3a5f;font-size:11px}
+.dispatch-log-item.out{border-left:3px solid #ef4444}
+.dispatch-log-item.in{border-left:3px solid #22c55e}
+
+/* ─── LOW STOCK ALERT ─── */
+.alert-banner{background:#2d1700;border:1px solid #d97706;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:11px;color:#fbbf24;display:none}
+.alert-banner.show{display:flex;align-items:center;gap:10px}
+.alert-count{background:#d97706;color:#0a0e1a;border-radius:3px;padding:2px 8px;font-weight:700;font-size:10px}
+
+/* ─── SCAN QUICK ACTIONS ─── */
+.quick-actions{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.btn-quick{background:#0d1829;border:1px solid #1e3a5f;border-radius:6px;padding:8px 14px;color:#94a3b8;font-family:inherit;font-size:10px;letter-spacing:1px;cursor:pointer;transition:.2s}
+.btn-quick:hover{border-color:#38bdf8;color:#38bdf8}
+.btn-quick.active{border-color:#22c55e;color:#22c55e;background:#0a1f0f}
+
+/* ─── LOW STOCK TABLE ─── */
+.low-stock-badge{background:#2d1700;border:1px solid #d97706;border-radius:3px;padding:2px 7px;font-size:9px;color:#fbbf24;font-weight:700;letter-spacing:1px}
+
+/* ─── RESPONSIVE ─── */
+@media(max-width:900px){.scan-grid{grid-template-columns:1fr}.stats-grid{grid-template-columns:repeat(2,1fr)}.dash-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.login-box{width:95%;padding:28px 20px}.topbar-clock{display:none}.cat-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ LOGIN ═══════════════ -->
+<div id="loginScreen" class="screen active">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="brand">WMS PRO</div>
+      <div class="sub">WAREHOUSE MANAGEMENT SYSTEM</div>
+    </div>
+    <div class="scan-input-wrap">
+      <label>USERNAME</label>
+      <input type="text" id="loginUser" placeholder="Enter username" autocomplete="off">
+    </div>
+    <div class="scan-input-wrap">
+      <label>PASSWORD</label>
+      <input type="password" id="loginPass" placeholder="Enter password">
+    </div>
+    <button class="btn-primary" onclick="doLogin()">▶ SIGN IN</button>
+    <div class="login-error" id="loginErr">✖ Invalid credentials. Please try again.</div>
+    <div class="login-hint">
+      <b>Admin</b> → admin / admin@wms2024<br>
+      <b>Warehouse</b> → warehouse / wh@123<br>
+      <b>Viewer</b> → viewer / view@456
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ MAIN APP ═══════════════ -->
+<div id="appScreen" class="screen">
+
+  <div class="topbar">
+    <div style="display:flex;align-items:center;">
+      <span class="topbar-brand">WMS PRO</span>
+      <span class="topbar-badge" id="topRole">ADMIN</span>
+    </div>
+    <div class="topbar-right">
+      <span class="topbar-clock" id="topClock"></span>
+      <span class="topbar-user" id="topUser">admin</span>
+      <button class="btn-logout" onclick="doLogout()">LOGOUT</button>
+    </div>
+  </div>
+
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('scan',this)">📦 SCAN &amp; RECEIVE</button>
+    <button class="nav-tab" onclick="switchTab('inventory',this)">📋 INVENTORY</button>
+    <button class="nav-tab" onclick="switchTab('dashboard',this)">📊 DASHBOARD</button>
+    <button class="nav-tab" onclick="switchTab('dispatch',this)">📤 DISPATCH</button>
+    <button class="nav-tab" id="adminTabBtn" onclick="switchTab('admin',this)" style="display:none">⚙ ADMIN</button>
+  </div>
+
+  <div class="content">
+
+    <!-- ── SCAN TAB ── -->
+    <div id="tab-scan">
+      <div class="alert-banner" id="lowStockBanner">
+        ⚠ LOW STOCK ALERT: <span class="alert-count" id="lowStockCount">0</span>&nbsp;items below threshold &nbsp;
+        <button class="btn-quick" onclick="showLowStock()" style="margin-left:auto">VIEW LOW STOCK ▶</button>
+      </div>
+      <div class="scan-grid">
+
+        <div class="panel">
+          <div class="panel-title">BARCODE SCAN / MANUAL ENTRY</div>
+
+          <button class="btn-scan-camera" onclick="openCameraScanner()">
+            📷 SCAN WITH CAMERA (BARCODE / QR)
+          </button>
+          <div class="scan-input-wrap">
+            <label>PART NUMBER / BARCODE</label>
+            <input type="text" id="barcodeInput" class="scan-input"
+              placeholder="Scan or type part number..."
+              oninput="lookupSKU(this.value)"
+              onkeydown="if(event.key='Enter')addItem()">
+          </div>
+
+          <div class="sku-result" id="skuResult">
+            <div class="placeholder">▷ Scan a barcode or type a part number to begin...<br>
+              <span style="font-size:10px;color:#374151;">Press ENTER or click ADD after entering quantities.</span>
+            </div>
+          </div>
+
+          <div class="num-row">
+            <div class="scan-input-wrap" style="margin-bottom:0">
+              <label>BOXES / CARTONS</label>
+              <input type="number" id="inputBoxes" class="scan-input" placeholder="0" min="0" value="1">
+            </div>
+            <div class="scan-input-wrap" style="margin-bottom:0">
+              <label>QUANTITY (PCS)</label>
+              <input type="number" id="inputQty" class="scan-input" placeholder="0" min="0" value="1">
+            </div>
+          </div>
+
+          <div class="scan-input-wrap" style="margin-top:14px">
+            <label>RACK LOCATION (OVERRIDE)</label>
+            <input type="text" id="inputRack" class="scan-input" placeholder="Auto-filled from database...">
+          </div>
+
+          <div class="scan-input-wrap">
+            <label>NOTES (OPTIONAL)</label>
+            <input type="text" id="inputNotes" class="scan-input" placeholder="Condition, batch no, etc...">
+          </div>
+
+          <button class="btn-add" id="btnAdd" onclick="addItem()" disabled>
+            ✚ ADD TO INVENTORY
+          </button>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">RECENT SCAN LOG <span style="color:#475569;margin-left:auto;font-size:10px;" id="logCount">0 items</span></div>
+          <div class="scan-log" id="scanLog">
+            <div class="empty-state">No items scanned yet.<br>
+              <span style="font-size:10px;">Start scanning to see the log here.</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── INVENTORY TAB ── -->
+    <div id="tab-inventory" style="display:none">
+      <div class="table-controls">
+        <input type="text" class="search-input" placeholder="🔍 Search part no, name, rack..."
+          id="searchInput" oninput="currentPage=1;renderTable()">
+        <select class="filter-select" id="catFilter" onchange="currentPage=1;renderTable()">
+          <option value="">ALL CATEGORIES</option>
+          <option value="sBC">BRUSH CUTTER (BC)</option>
+          <option value="sDW">DIESEL WEEDER (DW)</option>
+          <option value="sPW">PETROL WEEDER (PW)</option>
+          <option value="sCS">CHAINSAW (CS)</option>
+          <option value="sWT">WATER PUMP (WT)</option>
+          <option value="sBW">BRUSH WEEDER (BW)</option>
+          <option value="sBE">BEARINGS (BE)</option>
+          <option value="sPT">POWER TOOLS (PT)</option>
+          <option value="sOT">OTHER (OT)</option>
+        </select>
+        <select class="filter-select" id="sortFilter" onchange="currentPage=1;renderTable()">
+          <option value="recent">SORT: RECENT FIRST</option>
+          <option value="part">SORT: PART NO A-Z</option>
+          <option value="qty">SORT: QTY HIGH-LOW</option>
+          <option value="name">SORT: NAME A-Z</option>
+        </select>
+        <button class="btn-export" onclick="exportExcel()">⬇ EXPORT EXCEL</button>
+      </div>
+      <div class="table-wrap">
+        <table class="inv-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>PART NO</th>
+              <th>ITEM NAME</th>
+              <th>RACK</th>
+              <th>BOXES</th>
+              <th>QTY (PCS)</th>
+              <th>NOTES</th>
+              <th>LAST UPDATED</th>
+              <th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody id="invTableBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <span id="pageInfo" style="margin-right:8px;">Page 1 of 1</span>
+        <button class="pg-btn" id="btnPrev" onclick="changePage(-1)">◀ PREV</button>
+        <span class="pg-num" id="pgNum">1</span>
+        <button class="pg-btn" id="btnNext" onclick="changePage(1)">NEXT ▶</button>
+      </div>
+    </div>
+
+    <!-- ── DASHBOARD TAB ── -->
+    <div id="tab-dashboard" style="display:none">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">TOTAL SKUs</div>
+          <div class="stat-value" id="statTotal">0</div>
+          <div class="stat-sub">UNIQUE ITEMS</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">TOTAL BOXES</div>
+          <div class="stat-value" id="statBoxes">0</div>
+          <div class="stat-sub">CARTONS IN STOCK</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">TOTAL QTY</div>
+          <div class="stat-value" id="statQty">0</div>
+          <div class="stat-sub">PIECES IN STOCK</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">RACK LOCATIONS</div>
+          <div class="stat-value" id="statRacks">0</div>
+          <div class="stat-sub">UNIQUE RACKS USED</div>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="panel">
+          <div class="panel-title">CATEGORY BREAKDOWN</div>
+          <div class="cat-grid" id="catBreakdown"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">TOP 10 RACKS BY ITEM COUNT</div>
+          <div id="rackBreakdown"><div class="empty-state">No data yet.</div></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:20px">
+        <div class="panel-title">RECENT ACTIVITY LOG</div>
+        <div id="activityLog" style="font-size:12px;max-height:200px;overflow-y:auto;color:#94a3b8;">
+          <div class="empty-state">No activity yet.</div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ── DISPATCH TAB ── -->
+    <div id="tab-dispatch" style="display:none">
+      <div class="scan-grid">
+        <div class="panel">
+          <div class="panel-title">ISSUE / DISPATCH ITEM</div>
+          <div class="scan-input-wrap">
+            <label>PART NUMBER</label>
+            <input type="text" id="dispatchPartInput" class="scan-input" placeholder="Type or scan part number..."
+              oninput="lookupDispatchPart(this.value)">
+          </div>
+          <div class="sku-result" id="dispatchResult">
+            <div class="placeholder">▷ Enter a part number to dispatch...</div>
+          </div>
+          <div class="num-row">
+            <div class="scan-input-wrap" style="margin-bottom:0">
+              <label>BOXES TO ISSUE</label>
+              <input type="number" id="dispatchBoxes" class="scan-input" placeholder="0" min="0" value="0">
+            </div>
+            <div class="scan-input-wrap" style="margin-bottom:0">
+              <label>QTY (PCS) TO ISSUE</label>
+              <input type="number" id="dispatchQty" class="scan-input" placeholder="0" min="1" value="1">
+            </div>
+          </div>
+          <div class="scan-input-wrap" style="margin-top:14px">
+            <label>ISSUED TO / DEPARTMENT</label>
+            <input type="text" id="dispatchTo" class="scan-input" placeholder="e.g. Workshop A, Service Dept...">
+          </div>
+          <div class="scan-input-wrap">
+            <label>REASON / NOTES</label>
+            <input type="text" id="dispatchNotes" class="scan-input" placeholder="Repair, maintenance, etc...">
+          </div>
+          <button class="btn-add" id="btnDispatch" onclick="doDispatch()" disabled style="background:#7c2d12;border-color:#c2410c;color:#fdba74;">
+            📤 ISSUE / DISPATCH
+          </button>
+        </div>
+        <div class="panel">
+          <div class="panel-title">DISPATCH LOG <span style="color:#475569;margin-left:auto;font-size:10px;" id="dispatchLogCount">0 entries</span></div>
+          <div class="scan-log" id="dispatchLog">
+            <div class="empty-state">No dispatches yet.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ADMIN TAB ── -->
+    <div id="tab-admin" style="display:none">
+      <div class="admin-grid">
+        <div class="admin-section">
+          <div class="admin-section-title">USER MANAGEMENT</div>
+          <div id="userList"></div>
+          <div class="add-user-form" id="addUserForm">
+            <div style="font-size:10px;color:#f59e0b;letter-spacing:2px;margin-bottom:12px;">ADD NEW USER</div>
+            <label>USERNAME</label>
+            <input type="text" id="newUsername" placeholder="Enter username">
+            <label>PASSWORD</label>
+            <input type="password" id="newPassword" placeholder="Enter password">
+            <label>ROLE</label>
+            <select id="newRole">
+              <option value="WAREHOUSE">WAREHOUSE</option>
+              <option value="VIEWER">VIEWER</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+            <button class="btn-admin-action" onclick="addUser()">✚ ADD USER</button>
+          </div>
+        </div>
+        <div class="admin-section">
+          <div class="admin-section-title">SYSTEM OVERVIEW</div>
+          <div class="stat-mini" id="adminStats"></div>
+          <div class="admin-section-title" style="margin-top:16px">SYSTEM ACTIONS</div>
+          <button class="btn-admin-action" onclick="exportExcel()">⬇ EXPORT FULL INVENTORY (EXCEL)</button>
+          <button class="btn-admin-action" onclick="exportDispatchLog()">⬇ EXPORT DISPATCH LOG (EXCEL)</button>
+          <button class="btn-admin-action" onclick="importInventoryPrompt()">⬆ IMPORT INVENTORY (CSV/JSON)</button>
+          <input type="file" id="importFile" accept=".json,.csv" style="display:none" onchange="handleImportFile(this)">
+          <button class="btn-admin-action" onclick="setLowStockThreshold()">⚙ SET LOW STOCK THRESHOLD (Current: <span id="thresholdDisplay">5</span>)</button>
+          <button class="btn-admin-action" onclick="adminChangePassword()">🔑 CHANGE MY PASSWORD</button>
+          <div style="margin-top:8px;"></div>
+          <button class="btn-admin-danger" onclick="adminClearDispatch()">🗑 CLEAR DISPATCH LOG</button>
+          <button class="btn-admin-danger" onclick="adminClearAll()">⚠ CLEAR ALL INVENTORY DATA</button>
+        </div>
+      </div>
+      <div class="admin-section" style="margin-bottom:20px">
+        <div class="admin-section-title">LOW STOCK ITEMS</div>
+        <div id="lowStockTable"><div class="empty-state">No low stock items detected.</div></div>
+      </div>
+      <div class="admin-section">
+        <div class="admin-section-title">FULL ACTIVITY LOG</div>
+        <div id="fullActivityLog" style="font-size:12px;max-height:300px;overflow-y:auto;color:#94a3b8;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── EDIT MODAL ── -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-title">EDIT ITEM</div>
+    <input type="hidden" id="editPart">
+    <div class="scan-input-wrap">
+      <label>PART NO</label>
+      <input type="text" id="editPartDisplay" class="scan-input" disabled style="opacity:.5">
+    </div>
+    <div class="scan-input-wrap">
+      <label>ITEM NAME</label>
+      <input type="text" id="editName" class="scan-input" disabled style="opacity:.5">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="scan-input-wrap" style="margin-bottom:0">
+        <label>BOXES</label>
+        <input type="number" id="editBoxes" class="scan-input" min="0">
+      </div>
+      <div class="scan-input-wrap" style="margin-bottom:0">
+        <label>QUANTITY (PCS)</label>
+        <input type="number" id="editQty" class="scan-input" min="0">
+      </div>
+    </div>
+    <div class="scan-input-wrap" style="margin-top:12px">
+      <label>RACK LOCATION</label>
+      <input type="text" id="editRack" class="scan-input">
+    </div>
+    <div class="scan-input-wrap">
+      <label>NOTES</label>
+      <input type="text" id="editNotes" class="scan-input">
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">CANCEL</button>
+      <button class="btn-save" onclick="saveEdit()">SAVE CHANGES</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════ USERS ═══════════
+const USERS = {
+  admin:     { pass:'admin@wms2024', role:'ADMIN'     },
+  warehouse: { pass:'wh@123',        role:'WAREHOUSE'  },
+  viewer:    { pass:'view@456',      role:'VIEWER'     }
+};
+
+// ═══════════ FULL SKU DATABASE ═══════════
+const SKU_DATA = [
+  // FACE PROTECTION
+  ["sAC9500001-01","ANTI FOG FACE SHIELD FACE MASKER A","M-T4-01-A-01"],
+  ["sAC9500002-01","SAFETY HELMET FACE MASKER B","M-T4-01-A-01"],
+  ["sAC9500003-01","FACE SHIELD FACE MASKER C","M-T4-01-A-01"],
+  ["sAC9500004-01","LAWN MOVING MASK FACE MASKER D","M-T4-01-A-01"],
+  // BRUSH CUTTER - AIR FILTER
+  ["sBC0100001-01","AIR CLEANER ASSY A (SPONGE TYPE) 35CC","M-18-02-A-01"],
+  ["sBC0100002-01","AIR CLEANER ASSY B (PAPER TYPE) 35CC","M-18-02-B-02"],
+  ["sBC0200001-01","AIR FILTER (PAPER FILTER) BLACK RK52CCN","M-18-02-C-02"],
+  ["sBC0200002-01","AIR FILTER (PAPER FILTER) WHITE RK52CCN","M-18-02-D-01"],
+  ["sBC0200003-01","AIR FILTER ASSY RK-500N","M-18-02-E-04"],
+  ["sBC0200005-10","AIR FILTER NUT RK139F","M-18-01-A-01"],
+  ["sBC0200007-10","AIR FILTER SPONGE 35CC","M-18-02-E-01"],
+  ["sBC0200010-01","PAPER FILTER 35CC","M-18-02-A-04"],
+  ["sBC0200011-01","PAPER FILTER RK52CCN","M-18-03-A-01"],
+  // BRUSH CUTTER - BEARING
+  ["sBC0300001-10","BEARING 6202 (CLASSIC) 52CC","M-18-01-A-03"],
+  // BRUSH CUTTER - BELT
+  ["sBC0400001-01","BELT 35CC","M-18-02-A-02"],
+  ["sBC0400002-01","TIMING BELT 35CC","M-18-01-A-02"],
+  ["sBC0400003-01","TIMING BELT RK35CC (CLASSIC)","M-18-01-B-01"],
+  ["sBC0400004-01","TIMING BELT RK-500","M-18-01-B-04"],
+  ["sBC0400005-01","BELT MOUNTINGS 28MM 35CC","M-18-02-B-01"],
+  ["sBC0400006-01","BELT DOUBLE HARDNESS (ORANGE) BC-SP-10","M-S0-01-A-01"],
+  ["sBC0400007-01","BELT DOUBLE HARDNESS (RED) BC-SP-11","M-T5-01-A-01"],
+  // BRUSH CUTTER - BLADES
+  ["sBC0500002-01","BLADE RK-2T (WITH TEETH)","M-18-03-D-03"],
+  ["sBC0500003-01","BLADE RK-2T (WITHOUT TEETH)","M-18-03-E-01"],
+  ["sBC0500004-01","BLADE RK-2T-BLACK","M-18-03-B-01"],
+  ["sBC0500005-01","BLADE RK-2T-BLUE","M-18-03-B-03"],
+  ["sBC0500006-01","BLADE RK-2T-RED","M-18-03-E-03"],
+  ["sBC0500007-01","BLADE RK-2T-SK5 (BLUE)","M-18-03-C-01"],
+  ["sBC0500008-01","BLADE RK-2T-SK5 (WHITE)","M-18-04-A-01"],
+  ["sBC0500009-01","BLADE RK-2T-SK5 (YELLOW)","M-18-05-A-01"],
+  ["sBC0500010-01","BLADE RK-3T-A","M-18-03-C-03"],
+  ["sBC0500011-01","BLADE RK-3T-B","M-18-05-A-03"],
+  ["sBC0500012-01","BLADE RK-40T-A","M-18-04-A-03"],
+  ["sBC0500013-01","BLADE RK-40T-B","M-18-05-B-01"],
+  ["sBC0500014-01","BLADE RK-40T-BLACK","M-18-04-B-01"],
+  ["sBC0500015-01","BLADE RK-40T-C","M-18-05-B-03"],
+  ["sBC0500016-01","BLADE RK-40T-D","M-18-05-C-01"],
+  ["sBC0500017-01","BLADE RK-40T-E","M-18-05-C-03"],
+  ["sBC0500018-01","BLADE RK-40T-F","M-18-05-D-01"],
+  ["sBC0500019-01","BLADE RK-60T-A","M-18-04-B-03"],
+  ["sBC0500020-01","BLADE RK-60T-B","M-18-04-C-01"],
+  ["sBC0500021-01","BLADE RK-60T-BLACK","M-18-04-C-03"],
+  ["sBC0500022-01","BLADE RK-60T-C","M-18-04-D-01"],
+  ["sBC0500023-01","BLADE RK-80T-A","M-18-03-D-01"],
+  ["sBC0500024-01","BLADE RK-80T-B","M-18-05-D-03"],
+  ["sBC0500025-01","BLADE RK-80T-BLACK","M-18-04-D-03"],
+  ["sBC0500026-01","BLADE RK-80T-C","M-18-04-E-01"],
+  ["sBC0500027-01","SHRUB SPECIAL BLADE BC-TB-07","M-T4-01-A-01"],
+  ["sBC0500028-01","DISC BLADE A BC-TB-08","M-S0-01-A-01"],
+  ["sBC0500029-01","DISC BLADE B BC-TB-09","M-S0-01-A-01"],
+  ["sBC0500030-01","TRIANGLE BLADE A","M-T3-01-A-01"],
+  ["sBC0500031-01","TRIANGLE BLADE B","M-T3-01-A-01"],
+  ["sBC0500032-01","BLADE (5 BLADES) BC-TB-12","M-S0-01-A-01"],
+  // BRUSH CUTTER - CARBURETOR
+  ["sBC0800001-01","CARBURETOR (43CC) PREMIUM (RK)","M-18-04-C-02"],
+  ["sBC0800002-01","CARBURETOR ASSY 2KW","M-18-05-C-02"],
+  ["sBC0800003-01","CARBURETOR ASSY BG328","M-18-05-B-04"],
+  ["sBC0800004-01","CARBURETOR ASSY RK139F CLASSIC","M-18-05-A-04"],
+  ["sBC0800005-01","CARBURETOR ASSY RK139F PREMIUM (RK)","M-18-04-C-04"],
+  ["sBC0800006-01","CARBURETOR ASSY RK35 CLASSIC","M-18-04-D-02"],
+  ["sBC0800007-01","CARBURETOR ASSY RK350 (RK)","M-18-04-D-04"],
+  ["sBC0800008-01","CARBURETOR ASSY RK-500","M-18-05-C-04"],
+  ["sBC0800009-01","CARBURETOR ASSY RK52CC (RK)","M-18-04-E-02"],
+  ["sBC0800010-01","CARBURETOR ASSY RK52CC(44-5) CLASSIC","M-18-04-E-04"],
+  ["sBC0800011-01","CARBURETOR ASSY TU-26 CLASSIC","M-18-05-B-02"],
+  ["sBC0800012-10","CARBURETOR GASKET 35CC","M-18-01-A-04"],
+  ["sBC0800013-10","CARBURETOR GASKET RK139F","M-18-01-B-03"],
+  ["sBC0800014-10","CARBURETOR GASKET RK-500","M-18-01-C-01"],
+  ["sBC0800015-10","CARBURETOR GASKET RK52CCN","M-18-01-B-06"],
+  ["sBC0800016-01","CARBURETOR TU-26 PREMIUM (RK)","M-18-05-A-02"],
+  ["sBC0800017-01","CARBURETOR ASSY RK350 (RK)(HIGH SPEED)","M-T4-01-A-01"],
+  // BRUSH CUTTER - CLUTCH
+  ["sBC1000001-01","CLUTCH ASSY RK139F","M-18-02-C-04"],
+  ["sBC1000002-01","CLUTCH ASSY RK350","M-18-03-A-04"],
+  ["sBC1000003-01","CLUTCH ASSY RK-500","M-18-05-E-02"],
+  ["sBC1000004-01","CLUTCH ASSY RK52CC","M-18-02-B-04"],
+  ["sBC1000005-01","CLUTCH ASSY RK63CC (CLASSIC)","M-18-02-E-02"],
+  ["sBC1000006-01","CLUTCH BELL (CLASSIC)","M-18-03-A-02"],
+  ["sBC1000007-01","CLUTCH HOUSING (BACK PACK) RK-L-01","M-18-05-E-01"],
+  ["sBC1000008-01","CLUTCH HOUSING 26MM RK-L-02","M-18-02-E-03"],
+  ["sBC1000009-01","CLUTCH HOUSING 28MM RK-L-02","M-18-02-C-01"],
+  // BRUSH CUTTER - CRANKSHAFT
+  ["sBC1200001-01","CRANKSHAFT 35CC","M-18-06-A-03"],
+  ["sBC1200002-01","CRANKSHAFT ASSY RK139F","M-18-06-E-01"],
+  ["sBC1200003-01","CRANKSHAFT ASSY RK139F (CLASSIC)","M-18-06-B-01"],
+  ["sBC1200004-01","CRANKSHAFT ASSY RK35CC (CLASSIC)","M-18-06-B-03"],
+  ["sBC1200005-01","CRANKSHAFT ASSY RK-43CC","M-18-06-C-01"],
+  ["sBC1200006-01","CRANKSHAFT ASSY RK-500","M-18-06-C-03"],
+  ["sBC1200007-01","CRANKSHAFT ASSY RK63CC (CLASSIC)","M-18-06-E-03"],
+  ["sBC1200010-01","CRANKSHAFT RK52CC CLASSIC","M-18-06-D-01"],
+  ["sBC1200011-01","CRANKSHAFT RK52CC PREMIUM","M-18-06-A-01"],
+  // BRUSH CUTTER - CYLINDER
+  ["sBC1300001-01","CYLINDER ASSY RK139F","M-18-05-E-04"],
+  ["sBC1300002-01","CYLINDER ASSY RK350","M-18-07-B-02"],
+  ["sBC1300003-01","CYLINDER ASSY RK-500","M-18-07-C-02"],
+  ["sBC1300004-01","CYLINDER COVER 35CC","M-18-05-E-03"],
+  ["sBC1300005-01","CYLINDER COVER BLUE RK52CCN","M-18-07-A-01"],
+  ["sBC1300007-01","CYLINDER COVER YELLOW RK52CCN","M-18-07-A-04"],
+  ["sBC1300011-01","PISTON AND CYLINDER ASSY 44F-5 52CC","M-18-06-E-04"],
+  // BRUSH CUTTER - FUEL TANK
+  ["sBC1700001-01","FUEL TANK 35CC","M-19-06-A-02"],
+  ["sBC1700002-01","FUEL TANK ASSY RK139F","M-19-06-D-04"],
+  ["sBC1700003-01","FUEL TANK ASSY RK139F (CLASSIC)","M-19-06-A-04"],
+  ["sBC1700004-01","FUEL TANK ASSY RK35CC (CLASSIC)","M-19-06-B-02"],
+  ["sBC1700005-01","FUEL TANK ASSY RK-500","M-19-06-E-02"],
+  ["sBC1700006-01","FUEL TANK ASSY RK52CCN BLACK","M-19-06-C-02"],
+  ["sBC1700007-01","FUEL TANK ASSY RK52CCN WHITE","M-19-06-B-04"],
+  // BRUSH CUTTER - GEARBOX
+  ["sBC2000001-01","GEARBOX 26MM A PREMIUM RK-C-01","M-19-04-E-02"],
+  ["sBC2000002-01","GEARBOX 26MM CLASSIC RK-C-01","M-19-05-A-04"],
+  ["sBC2000003-01","GEARBOX 28MM A PREMIUM RK-C-01","M-19-04-E-04"],
+  ["sBC2000004-01","GEARBOX 28MM B PREMIUM RK-C-12","M-19-05-B-02"],
+  ["sBC2000005-01","GEARBOX 28MM CLASSIC RK-C-01","M-19-05-A-02"],
+  // BRUSH CUTTER - IGNITION
+  ["sBC2300001-01","IGNITION COIL RK139F","M-19-05-C-04"],
+  ["sBC2300002-01","IGNITION COIL RK35CC (CLASSIC)","M-19-05-D-02"],
+  ["sBC2300003-01","IGNITION COIL RK-500","M-19-05-D-04"],
+  ["sBC2300004-01","IGNITION COIL RK52CC (CLASSIC)","M-19-05-E-02"],
+  ["sBC2300005-01","IGNITION COIL RK52CCN","M-19-05-C-02"],
+  // BRUSH CUTTER - MUFFLER
+  ["sBC2800001-01","MUFFLER ASSY RK139F","M-18-07-D-02"],
+  ["sBC2800002-01","MUFFLER ASSY RK139F (CLASSIC)","M-19-02-C-02"],
+  ["sBC2800003-01","MUFFLER ASSY RK350","M-18-07-D-04"],
+  ["sBC2800004-01","MUFFLER ASSY RK35CC (CLASSIC)","M-18-07-E-02"],
+  ["sBC2800005-01","MUFFLER ASSY RK-500","M-18-07-E-04"],
+  ["sBC2800006-01","MUFFLER ASSY RK52CC (CLASSIC)","M-19-02-A-04"],
+  ["sBC2800007-01","MUFFLER ASSY RK52CCN","M-19-02-A-02"],
+  ["sBC2800008-01","MUFFLER ASSY RK63CC (CLASSIC)","M-19-02-B-02"],
+  // BRUSH CUTTER - SPARK PLUG
+  ["sBC3800001-10","SPARK PLUG (BRUSH CUTTER) (ULTRA PREMIUM) 52CC","M-19-03-A-02"],
+  ["sBC3800002-10","SPARK PLUG (CLASSIC) 40-5","M-19-02-D-02"],
+  ["sBC3800003-10","SPARK PLUG (CLASSIC) RK52CC","M-19-03-B-04"],
+  ["sBC3800004-10","SPARK PLUG (CLASSIC) RKTU-26","M-19-03-C-02"],
+  ["sBC3800005-10","SPARK PLUG (PREMIUM) RK139F","M-19-03-A-04"],
+  ["sBC3800006-10","SPARK PLUG (ULTRA PREMIUM) 40-5","M-19-02-D-04"],
+  ["sBC3800007-10","SPARK PLUG (ULTRA PREMIUM) RK139F","M-19-03-C-04"],
+  ["sBC3800008-10","SPARK PLUG (ULTRA PREMIUM) RK35CC","M-19-03-B-02"],
+  ["sBC3800012-01","SPARK PLUG RK-500","M-19-03-D-04"],
+  ["sBC3800013-01","SPARK PLUG RK52CCN","M-19-03-E-02"],
+  // BRUSH CUTTER - TRIMMER HEAD
+  ["sBC4300001-01","TRIMMER HEAD (BLACK)","M-19-03-B-01"],
+  ["sBC4300003-01","TRIMMER HEAD (THREAD TYPE) A M10*1.25","M-19-02-D-03"],
+  ["sBC4300004-01","TRIMMER HEAD (THREAD TYPE) B M10*1.25","M-19-04-E-03"],
+  ["sBC4300005-01","TRIMMER HEAD A M10*1.25","M-19-02-E-01"],
+  ["sBC4300006-01","TRIMMER HEAD B M10*1.25","M-19-02-D-01"],
+  ["sBC4300007-01","TRIMMER HEAD C M10*1.25","M-19-02-E-03"],
+  ["sBC4300008-01","TRIMMER HEAD RK-002","M-19-03-C-01"],
+  ["sBC4300009-01","TRIMMER HEAD RK-007","M-19-03-C-03"],
+  ["sBC4300010-01","TRIMMER HEAD RK-014","M-19-03-D-01"],
+  ["sBC4300011-01","TRIMMER HEAD RK-021","M-19-03-D-03"],
+  ["sBC4300012-01","TRIMMER HEAD RK-027","M-19-03-E-01"],
+  ["sBC4300013-01","TRIMMER HEAD RK-031","M-19-03-A-01"],
+  ["sBC4300015-01","TRIMMER HEAD RK-047","M-19-04-A-01"],
+  ["sBC4300016-01","TRIMMER HEAD RK-063","M-19-04-A-03"],
+  ["sBC4300017-01","TRIMMER HEAD RK-065 (BLACK)","M-19-04-B-01"],
+  ["sBC4300018-01","TRIMMER HEAD RK-082","M-19-05-A-01"],
+  ["sBC4300019-01","TRIMMER HEAD RK-093","M-19-03-A-03"],
+  ["sBC4300020-01","TRIMMER HEAD RK-095","M-19-04-B-03"],
+  ["sBC4300021-01","TRIMMER HEAD RK-096","M-19-04-C-01"],
+  ["sBC4300022-01","TRIMMER HEAD RK-102","M-19-04-C-03"],
+  ["sBC4300023-01","TRIMMER HEAD RK-103","M-19-04-D-01"],
+  ["sBC4300024-01","TRIMMER HEAD RK-107","M-19-04-D-03"],
+  ["sBC4300025-01","TRIMMER HEAD RK-109","M-19-04-E-01"],
+  ["sBC4300026-01","TRIMMER HEAD RK-065 (RED)","M-19-05-A-03"],
+  // BRUSH CUTTER - TRIMMER LINE
+  ["sBC4400001-01","TRIMMER LINE (ROUND/WHITE) 3.0 1LB 400G","M-18-03-B-04"],
+  ["sBC4400002-01","TRIMMER LINE (ROUND/WHITE) 3.0 1LB 450G NSM","M-18-03-B-02"],
+  ["sBC4400003-01","TRIMMER LINE (ROUND/YELLOW) 3.0 1LB 400G","M-18-04-A-02"],
+  ["sBC4400004-01","TRIMMER LINE (ROUND/YELLOW) 3.0 1LB 450G NSM","M-18-03-C-02"],
+  ["sBC4400005-01","TRIMMER LINE (SQUARE/GREEN) 3.0 1LB 400G","M-18-04-A-04"],
+  ["sBC4400006-01","TRIMMER LINE (SQUARE/GREEN) 3.0 1LB 450G NSM","M-18-03-C-04"],
+  ["sBC4400007-01","TRIMMER LINE (SQUARE/ORANGE) 3.0 1LB 400G","M-18-04-B-02"],
+  ["sBC4400008-01","TRIMMER LINE (SQUARE/ORANGE) 3.0 1LB 450G NSM","M-18-03-D-02"],
+  ["sBC4400009-01","TRIMMER LINE (SQUARE/WHITE) 3.0 1LB 400G","M-18-03-D-04"],
+  ["sBC4400010-01","TRIMMER LINE (SQUARE/WHITE) 3.0 1LB 450G NSM","M-18-03-E-02"],
+  ["sBC4400011-01","TRIMMER LINE (SQUARE/YELLOW) 3.0 1LB 400G","M-18-04-B-04"],
+  ["sBC4400012-01","TRIMMER LINE (SQUARE/YELLOW) 3.0 1LB 450G NSM","M-18-03-E-04"],
+  ["sBC4400013-01","TRIMMER LINE 3.0MM*15 Mtrs (ROUND) WHITE RK-TL-01","M-S0-01-A-01"],
+  ["sBC4400014-01","TRIMMER LINE 3.5MM*15 Mtrs (ROUND) WHITE RK-TL-02","M-S0-01-A-01"],
+  ["sBC4400015-01","TRIMMER LINE 3.0MM*15 Mtrs (SQUARE) WHITE RK-TL-03","M-S0-01-A-01"],
+  ["sBC4400016-01","TRIMMER LINE 3.5MM*15 Mtrs (SQUARE) WHITE RK-TL-04","M-S0-01-A-01"],
+  ["sBC4400017-01","TRIMMER LINE 3.0MM*25 Mtrs (ROUND) WHITE RK-TL-05","M-S0-01-A-01"],
+  ["sBC4400018-01","TRIMMER LINE 3.5MM*25 Mtrs (ROUND) WHITE RK-TL-06","M-S0-01-A-01"],
+  ["sBC4400021-01","TRIMMER LINE 2.4MM*1LB (ROUND) WHITE RK-TL-09","M-T5-01-A-01"],
+  ["sBC4400022-01","TRIMMER LINE 3.5MM*1LB (ROUND) WHITE RK-TL-10","M-T5-01-A-01"],
+  ["sBC4400023-01","TRIMMER LINE 4.0MM*1LB (ROUND) WHITE RK-TL-11","M-T5-01-A-01"],
+  // CHAINSAW
+  ["sCS0800001-01","CARBURETOR (5800K) PREMIUM (3 PIPE) (RK)","M-22-02-A-02"],
+  ["sCS0800002-01","CARBURETOR 5800K (3 PIPE) PREMIUM - MITORU","M-22-02-B-03"],
+  ["sCS0800003-01","CARBURETOR 5800K2 (2 PIPE) PREMIUM - MITORU","M-22-02-C-04"],
+  ["sCS0800004-01","CARBURETOR 5800K2 PREMIUM","M-22-02-D-03"],
+  ["sCS0800005-01","CARBURETOR ASSY RK58CC (5800) (2 PIPE) (RK)","M-22-02-E-02"],
+  ["sCS0800006-01","CARBURETOR ASSY RK58CC (5800) CLASSIC","M-22-03-A-01"],
+  ["sCS0800012-01","CARBURETOR RK-5800","M-22-03-B-02"],
+  ["sCS0800013-01","CARBURETOR RK-6300","M-22-03-C-03"],
+  ["sCS0800014-01","CARBURETOR RK-UP-58CC","M-22-03-D-04"],
+  ["sCS0900001-01","CHAIN 16\" 5800 MITORU","M-22-04-A-02"],
+  ["sCS0900002-01","CHAIN 16\" RK-5800","M-22-04-A-04"],
+  ["sCS0900003-01","CHAIN 18\" (GOLDEN COLOR) RK-5800","M-22-04-B-02"],
+  ["sCS0900004-01","CHAIN 18\" 5800 MITORU","M-22-04-B-04"],
+  ["sCS0900005-01","CHAIN 18\" RK-5800","M-22-04-C-02"],
+  ["sCS0900007-01","CHAIN 22\" (GOLDEN COLOR) RK-5800","M-22-04-D-02"],
+  ["sCS0900008-01","CHAIN 22\" 5800 MITORU","M-22-04-D-04"],
+  ["sCS0900009-01","CHAIN 22\" RK-5800","M-22-04-E-02"],
+  ["sCS1000001-01","CLUTCH DRUM & CHAIN WHEEL RK-5800","M-22-03-C-04"],
+  ["sCS1000002-01","CLUTCH DRUM RK-5800","M-22-03-E-01"],
+  ["sCS1200001-01","CRANKSHAFT ASSY RK-5800","M-22-06-D-04"],
+  ["sCS1200002-01","CRANKSHAFT ASSY RK-6300","M-22-06-E-03"],
+  ["sCS1300001-01","CYLINDER & PISTON ASSY RK-5800","M-22-03-D-03"],
+  ["sCS1300002-01","CYLINDER & PISTON ASSY RK-6300","M-22-03-B-01"],
+  ["sCS1300003-01","CYLINDER & PISTON ASSY RK-UP-58CC","M-22-04-C-01"],
+  ["sCS2100001-01","GUIDE BAR 18\" RK-5800 (NSM)","M-22-04-A-01"],
+  ["sCS2100002-01","GUIDE BAR 18\" RK-UP-58CC","M-22-04-A-03"],
+  ["sCS2100003-01","GUIDE BAR 22\" RK-5800 (NSM)","M-22-04-B-01"],
+  ["sCS2100004-01","GUIDE BAR 22\" RK-UP-58CC","M-22-04-B-03"],
+  ["sCS2300001-01","IGNITION COIL (CLASSIC) RK-5800","M-22-05-A-04"],
+  ["sCS2300002-01","IGNITION COIL (PREMIUM) RK-5800","M-22-05-B-03"],
+  ["sCS2300003-01","IGNITION COIL RK-5800","M-22-05-C-01"],
+  ["sCS2300004-01","IGNITION COIL RK-6300","M-22-05-D-02"],
+  ["sCS2800001-01","MUFFLER ASSY RK-5800","M-22-05-B-01"],
+  ["sCS2800002-01","MUFFLER ASSY RK-6300","M-22-05-C-03"],
+  ["sCS2800004-01","MUFFLER RK-UP-58CC","M-22-05-D-04"],
+  ["sCS3400001-01","PISTON RING (CLASSIC) RK-5800","M-22-06-B-03"],
+  ["sCS3400002-01","PISTON RING (PREMIUM) RK-5800","M-22-06-C-04"],
+  ["sCS3400003-01","PISTON SET (CLASSIC) RK-5800","M-22-06-D-02"],
+  ["sCS3400004-01","PISTON SET (PREMIUM) RK-5800","M-22-06-E-01"],
+  ["sCS3800001-10","SPARK PLUG (CLASSIC) RK58CC","M-22-07-A-01"],
+  ["sCS3800002-10","SPARK PLUG (PREMIUM) RK-5800","M-22-07-B-02"],
+  ["sCS3800003-10","SPARK PLUG 5800 (ULTRA PREMIUM) L7T","M-22-07-C-03"],
+  ["sCS3800004-01","SPARK PLUG RK-UP-58CC","M-22-07-E-01"],
+  // DIESEL WEEDER
+  ["sDW1200001-01","CRANKSHAFT 186FAS 40MM","M-01-12-D-01"],
+  ["sDW1200002-01","CRANKSHAFT ASSY-KEY TYPE 178F 38MM","M-01-12-E-02"],
+  ["sDW1200003-01","CRANKSHAFT ASSY-KEY TYPE 186FAS 42MM","M-01-13-A-01"],
+  ["sDW1200004-01","CRANKSHAFT ASSY-KEY-FAS 178FS 38MM","M-01-13-B-02"],
+  ["sDW1200005-01","CRANKSHAFT ASSY-SHAFT TYPE 178F 36MM","M-02-05-E-02"],
+  ["sDW1200006-01","CRANKSHAFT ASSY-SHAFT TYPE 178F-38MM","M-01-13-C-01"],
+  ["sDW1200007-01","CRANKSHAFT SHAFT TYPE 173F 25MM","M-02-06-A-02"],
+  ["sDW1200008-01","CRANKSHAFT SHAFT TYPE 186F 40MM-25","M-02-04-D-01"],
+  ["sDW1300001-01","BONNET ASSY 170F/178F","M-01-07-D-01"],
+  ["sDW1300002-01","BONNET ASSY 178FA","M-01-10-A-02"],
+  ["sDW1300003-01","BONNET ASSY 186F/188F","M-01-07-E-02"],
+  ["sDW1300006-01","CYLINDER ASSEMBLY 173F","M-02-06-B-02"],
+  ["sDW1300007-01","CYLINDER ASSEMBLY 178F","M-02-06-C-01"],
+  ["sDW1300008-01","CYLINDER ASSEMBLY 178FA","M-02-08-D-01"],
+  ["sDW1300009-01","CYLINDER ASSEMBLY 186F","M-02-06-D-02"],
+  ["sDW1300010-01","CYLINDER ASSEMBLY 186FA","M-02-06-E-01"],
+  ["sDW1300011-01","CYLINDER ASSEMBLY 186FI","M-02-08-E-02"],
+  ["sDW1300012-01","CYLINDER ASSEMBLY 186FJ","M-02-09-A-02"],
+  ["sDW3400023-01","PISTON 178F 0.00","M-03-07-B-01"],
+  ["sDW3400024-01","PISTON 178F 0.25","M-03-04-E-02"],
+  ["sDW3400025-01","PISTON 178F 0.50","M-03-05-A-02"],
+  ["sDW3400029-01","PISTON 186F 0.00","M-03-07-C-02"],
+  ["sDW3400030-01","PISTON 186F 0.25","M-03-05-E-02"],
+  ["sDW3400031-01","PISTON 186F 0.50","M-03-06-A-02"],
+  ["sDW3400032-01","PISTON 186FA 0.00","M-04-12-D-01"],
+  ["sDW3400033-01","PISTON 186FA 0.25","M-03-07-D-01"],
+  ["sDW3400034-01","PISTON 186FA 0.50","M-03-06-B-01"],
+  ["sDW6900006-01","FUEL INJECTOR 173F","M-03-08-E-01"],
+  ["sDW6900007-01","FUEL INJECTOR 173F CLASSIC","M-03-04-A-01"],
+  ["sDW6900009-01","FUEL INJECTOR 178F","M-03-09-A-01"],
+  ["sDW6900010-01","FUEL INJECTOR 178F CLASSIC","M-03-04-C-01"],
+  ["sDW6900012-01","FUEL INJECTOR 186F","M-03-10-A-01"],
+  ["sDW6900013-01","FUEL INJECTOR 186F CLASSIC","M-03-10-B-02"],
+  ["sDW6900014-01","FUEL INJECTOR 186FA","M-03-10-C-01"],
+  ["sDW6900015-01","FUEL INJECTOR 186FA CLASSIC","M-03-05-A-01"],
+  ["sDW6900017-01","FUEL INJECTOR 186FI","M-03-10-D-02"],
+  ["sDW6900021-01","FUEL INJECTOR 192F","M-03-05-E-01"],
+  ["sDW6900022-01","FUEL INJECTOR PUMP ASSY 173F","M-03-09-B-02"],
+  ["sDW6900025-01","FUEL INJECTOR PUMP ASSY 178F","M-03-09-C-01"],
+  ["sDW6900028-01","FUEL INJECTOR PUMP ASSY 186F","M-03-09-D-02"],
+  ["sDW6900030-01","FUEL INJECTOR PUMP ASSY 186FA","M-03-09-E-01"],
+  ["sDW6900034-01","FUEL INJECTOR PUMP ASSY 186FI","M-03-10-E-01"],
+  ["sDW6900040-01","FUEL INJECTOR PUMP ASSY 192F","M-03-08-D-02"],
+  ["sDW2800001-01","SILENCER ASSY 173F","M-05-04-A-02"],
+  ["sDW2800002-01","SILENCER ASSY 178F","M-05-04-B-01"],
+  ["sDW2800003-01","SILENCER ASSY 186F-188F","M-05-04-C-02"],
+  // PETROL WEEDER
+  ["sPW0100001-01","AIR CLEANER (OIL BATH) 170F PREMIUM","M-12-04-A-01"],
+  ["sPW0100007-01","AIR CLEANER A 168F CLASSIC","M-12-06-C-02"],
+  ["sPW0100008-01","AIR CLEANER A 168F/170F","M-12-07-C-01"],
+  ["sPW0800003-01","CARBURETOR ASSY (CLASSIC) 168FB/170F","M-12-04-B-01"],
+  ["sPW0800004-01","CARBURETOR ASSY 170F (PREMIUM)","M-12-04-C-02"],
+  ["sPW0800005-01","CARBURETOR ASSY 170F (ULTRA PREMIUM)","M-12-04-D-02"],
+  ["sPW0800006-01","CARBURETOR ASSY 177F CLASSIC","M-12-04-E-02"],
+  ["sPW0800007-01","CARBURETOR ASSY 186FI CLASSIC","M-09-02-A-02"],
+  ["sPW0800008-01","CARBURETOR ASSY 186FI(P) PREMIUM","M-09-02-B-01"],
+  ["sPW0800012-01","CARBURETOR ASSY GX160 (PREMIUM)","M-11-05-C-02"],
+  ["sPW1200001-01","CRANKSHAFT ASSY-KEY TYPE 168F 20MM CLASSIC","M-09-02-E-02"],
+  ["sPW1200002-01","CRANKSHAFT ASSY-KEY TYPE 168F 20MM PREMIUM","M-09-03-A-03"],
+  ["sPW1200003-01","CRANKSHAFT ASSY-KEY TYPE 170F 20MM CLASSIC","M-09-03-B-02"],
+  ["sPW1200004-01","CRANKSHAFT ASSY-KEY TYPE 170F 20MM PREMIUM","M-09-03-C-02"],
+  ["sPW1200007-01","CRANKSHAFT ASSY-SHAFT TYPE 170F 20MM PREMIUM","M-10-02-A-01"],
+  ["sPW1200008-01","CRANKSHAFT ASSY-SHAFT TYPE 170F 25MM CLASSIC","M-10-02-A-04"],
+  ["sPW1200009-01","CRANKSHAFT ASSY-SHAFT TYPE 170F 25MM PREMIUM","M-10-02-B-01"],
+  ["sPW1300004-01","CYLINDER HEAD ASSY (WITH SPARK PLUG) 168F CLASSIC","M-12-08-A-02"],
+  ["sPW1300006-01","CYLINDER HEAD 170F","M-10-05-C-01"],
+  ["sPW1300007-01","CYLINDER HEAD 177F","M-12-09-C-02"],
+  ["sPW1300010-01","CYLINDER HEAD ASSY 170F","M-11-04-C-02"],
+  ["sPW2800001-01","MUFFLER ASSY (WITH DEFLECTOR) 168F","M-10-04-D-02"],
+  ["sPW2800003-01","MUFFLER ASSY (WITH DEFLECTOR) 170F CLASSIC","M-11-06-C-02"],
+  ["sPW2800009-01","MUFFLER ASSY 177F","M-11-09-C-01"],
+  ["sPW2300001-01","IGNITION COIL 177F","M-12-05-E-02"],
+  ["sPW2300002-01","IGNITION COIL ASSY 168FA PREMIUM","M-10-04-C-01"],
+  ["sPW2300003-01","IGNITION COIL ASSY 168FA/170F CLASSIC","M-11-08-B-02"],
+  ["sPW8900001-01","PISTON ASSY (0.00) 177F","M-10-03-C-01"],
+  ["sPW8900002-01","PISTON ASSY (0.25) 177F","M-10-03-C-03"],
+  ["sPW8900003-01","PISTON ASSY (0.50) 177F","M-10-03-D-01"],
+  ["sPW8900010-01","PISTON ASSY 170F 0.00 CLASSIC","M-11-02-B-01"],
+  ["sPW8900011-01","PISTON ASSY 170F 0.25 CLASSIC","M-11-02-B-03"],
+  ["sPW8900012-01","PISTON ASSY 170F 0.50 CLASSIC","M-09-03-C-03"],
+  ["sPW8900013-01","PISTON ASSY GX200(168FB) 6.5HP 0.00","M-09-03-E-02"],
+  ["sPW8900016-01","PISTON ASSY GX210(170F) 7HP 0.00","M-10-02-C-01"],
+  ["sPW8900019-01","PISTON ASSY GX390(188F) 0.00","M-10-02-D-03"],
+  // WATER PUMP
+  ["sWT0200001-01","AIR FILTER 152F/154F","M-21-02-A-01"],
+  ["sWT0200002-01","AIR FILTER ASSY JX80","M-21-05-A-02"],
+  ["sWT0800001-01","CARBURETOR 152F/154F","M-21-02-A-04"],
+  ["sWT0800003-01","CARBURETOR RX80","M-21-02-B-03"],
+  ["sWT1200001-01","CRANKSHAFT 152F/154F","M-21-02-D-04"],
+  ["sWT1300002-01","CYLINDER HEAD ASSY 154F","M-21-05-C-02"],
+  ["sWT2300001-01","IGNITION COIL 152F/154F","M-21-03-E-01"],
+  ["sWT2800001-01","MUFFLER 152F/154F","M-21-04-A-02"],
+  ["sWT2800002-01","MUFFLER ASSY JX80","M-21-06-E-02"],
+  ["sWT3800001-10","SPARK PLUG 152F/154F","M-21-04-E-02"],
+  ["sWT3800002-10","SPARK PLUG JX80","M-21-06-B-02"],
+  ["sWT8000008-01","IMPELLER 152F/154F","M-21-03-A-03"],
+  ["sWT8000009-01","IMPELLER 2 INCH","M-21-03-B-04"],
+  ["sWT8000010-01","IMPELLER 3 INCH","M-21-03-D-01"],
+  ["sWT2400001-01","STRAINER COMP 152F/154F","M-21-05-E-04"],
+  ["sWT2400002-01","STRAINER COMP 2 INCH","M-21-06-B-03"],
+  ["sWT2400003-01","STRAINER COMP 3 INCH","M-21-06-C-02"],
+  // BRUSH WEEDER
+  ["sBW0200004-01","AIR FILTER ASSY (FIRST STAGE) RK-003-1","M-03-01-F-01"],
+  ["sBW0200005-01","AIR FILTER ASSY (FIRST STAGE) RK-003-3","M-03-02-F-03"],
+  ["sBW0200006-01","AIR FILTER ASSY (SECOND-STAGE) RK-003-3","M-03-03-F-03"],
+  ["sBW1200001-01","CRANKSHAFT 156F","M-F1-01-A-01"],
+  ["sBW1200002-01","CRANKSHAFT ASSY 63CC","M-03-02-F-02"],
+  ["sBW1200003-01","CRANKSHAFT ASSY 68CC","M-03-03-F-02"],
+  ["sBW1200004-01","CRANKSHAFT DVO150","M-F1-01-A-01"],
+  ["sBW0800002-01","CARBURETOR ASSEMBLY DVO150","M-F1-01-A-01"],
+  ["sBW0800004-01","CARBURETOR NP165","M-F1-01-A-01"],
+  ["sBW3800001-01","SPARK PLUG 156F","M-F1-01-A-01"],
+  ["sBW3800002-01","SPARK PLUG DT36V-DO150","M-F1-01-A-01"],
+  // BEARINGS
+  ["sBE9700001-01","BEARING 6002-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700002-01","BEARING 6003-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700003-01","BEARING 6004-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700004-01","BEARING 6005-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700005-01","BEARING 6006-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700006-01","BEARING 6007-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700007-01","BEARING 6008-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700008-01","BEARING 6009-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700009-01","BEARING 6202-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700010-01","BEARING 6203-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700011-01","BEARING 6204-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700012-01","BEARING 6205-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700013-01","BEARING 6206-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700014-01","BEARING 6207-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700015-01","BEARING 6208-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700016-01","BEARING 6202 MITORU","M-T4-01-A-01"],
+  ["sBE9700017-01","BEARING 6203 MITORU","M-T4-01-A-01"],
+  ["sBE9700018-01","BEARING 6204 MITORU","M-T4-01-A-01"],
+  ["sBE9700019-01","BEARING 6205 MITORU","M-T4-01-A-01"],
+  ["sBE9700020-01","BEARING 6206 MITORU","M-T4-01-A-01"],
+  ["sBE9700021-01","BEARING 6207 MITORU","M-T4-01-A-01"],
+  ["sBE9700022-01","BEARING 6302-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700023-01","BEARING 6303-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700024-01","BEARING 6304-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700025-01","BEARING 6305-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700026-01","BEARING 6306-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700027-01","BEARING 6307-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700028-01","BEARING 6308-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700029-01","BEARING 6309-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700030-01","BEARING 6310-2RS MITORU","M-T4-01-A-01"],
+  ["sBE9700031-01","BEARING 30203 MITORU","M-T4-01-A-01"],
+  ["sBE9700032-01","BEARING 30204 MITORU","M-T4-01-A-01"],
+  ["sBE9700033-01","BEARING 30205 MITORU","M-T4-01-A-01"],
+  ["sBE9700034-01","BEARING 30206 MITORU","M-T4-01-A-01"],
+  ["sBE9700035-01","BEARING 30305 MITORU","M-T4-01-A-01"],
+  ["sBE9700038-01","BEARING 51104","M-T4-01-A-01"],
+  ["sBE9700039-01","BEARING 51105","M-T4-01-A-01"],
+  ["sBE9700040-01","BEARING 6905","M-T4-01-A-01"],
+  ["sBE9700041-01","BEARING R10","M-T4-01-A-01"],
+  ["sBE9700042-01","BEARING R12","M-T4-01-A-01"],
+  // POWER TOOLS
+  ["sPT6600001-01","ARMATURE MT-AG900","M-22-10-B-08"],
+  ["sPT6600002-01","ARMATURE MT-RH22","M-22-10-C-05"],
+  ["sPT6600003-01","ARMATURE MT-AG1000","M-22-11-A-04"],
+  ["sPT6600004-01","ARMATURE WITH FAN MT-RH26","M-22-11-D-02"],
+  ["sPT6600017-01","STATOR MT-RH26","M-22-11-B-04"],
+  ["sPT6600018-01","STATOR MT-AG1000","M-22-11-E-01"],
+  ["sPT6600019-01","STATOR MT-AG900","M-22-11-E-05"],
+  ["sPT6600020-01","STATOR MT-ID850","M-22-12-A-03"],
+  ["sPT6600021-01","STATOR MT-MC1150","M-22-12-B-02"],
+  ["sPT6600022-01","STATOR MT-MC1400","M-22-12-B-06"],
+  ["sPT6600023-01","STATOR MT-MC1600","M-22-12-C-03"],
+  ["sPT6600024-01","STATOR MT-RH22","M-22-12-D-04"],
+  ["sPT4600003-01","ROTOR MT-ID850","M-22-10-B-07"],
+  ["sPT4600004-01","ROTOR MT-MC1150","M-22-10-C-04"],
+  ["sPT4600005-01","ROTOR MT-MC1400","M-22-10-E-03"],
+  ["sPT4600006-01","ROTOR MT-MC1600","M-22-11-A-03"],
+  // GARDEN TOOLS / OTHER
+  ["sOT7000001-01","GARDEN SHEARS - GARDEN SCISSORS XS-8311","M-08-09-D-02"],
+  ["sOT7000002-01","GARDEN SHEARS - GARDEN SCISSORS XS-8311D","M-08-09-B-01"],
+  ["sOT7000003-01","GARDEN SHEARS - GARDEN SCISSORS XS-8321-50CM","M-08-09-A-01"],
+  ["sOT7000004-01","GARDEN SHEARS - GARDEN SCISSORS XS-8321-60CM","M-08-09-B-02"],
+  ["sOT7000005-01","GARDEN SHEARS - HEDGE SHEARS XS-8004","M-08-09-E-01"],
+  ["sOT7000006-01","GARDEN SHEARS - HEDGE SHEARS XS-8207","M-08-09-D-01"],
+  ["sOT7000007-01","GARDEN SHEARS - PRUNING SAW XS-9005C","M-08-08-E-02"],
+  ["sOT7000008-01","GARDEN SHEARS - PRUNING SHEARS XS-8813","M-08-09-E-02"],
+  ["sOT7000009-01","GARDEN SHEARS - TOP PRUNING SHEARS XS-8802","M-08-09-A-02"],
+  ["sOT7000010-01","GARDEN SHEARS - TOP PRUNING SHEARS XS-8805","M-08-09-C-01"],
+  ["sOT7000011-01","GARDEN SHEARS - TOP PRUNING SHEARS XS-8820","M-08-09-C-02"],
+  ["sOT7000012-01","GARDEN SHEARS V905-6A","M-08-09-I-02"],
+  ["sOT7000013-01","GARDEN SHEARS P03B","M-08-09-H-02"],
+  ["sOT7000014-01","GARDEN SHEARS P03A","M-08-09-H-01"],
+  ["sOT7000015-01","GARDEN SHEARS P03S","M-08-09-I-01"],
+  ["sOT7000016-01","GARDEN SHEARS P01","M-08-09-F-02"],
+  ["sOT7000017-01","GARDEN SHEARS 5002+2.5M","M-08-09-F-01"],
+  ["sOT8600012-100","TYNES E (IC 11000107STD)","M-G4-01-A-01"],
+  ["sOT8600013-60","TYNES F (IC 11000207DICH)","M-G4-01-A-01"],
+  ["sOT8600015-80","TYNES J","M-G4-01-A-01"],
+  ["sOT8600018-60","TYNES X","M-G4-01-A-01"],
+  // OT – CHAFF CUTTER / CONVEYOR / REAPERS
+  ["sOT0200001-01","AIR FILTER ASSY NSM-GSM-020","M-21-07-E-03"],
+  ["sOT0400001-01","BELT 1171-A1219 RK-CC-1.5","M-21-08-E-04"],
+  ["sOT0400002-01","BELT 17*1067 RK-CC-1.0","M-21-09-A-01"],
+  ["sOT0400003-01","BELT GB/T 1171-A1219 RK-CC-2.0/2.8","M-21-09-A-02"],
+  ["sOT0400004-01","BELT GB/T 1171-A1499 RK-CC-3.2","M-21-09-A-03"],
+  ["sOT0400005-01","BELT NSM-GSM-020","M-21-07-C-03"],
+  ["sOT0500002-01","TEETH BLADES RK-CC-3.2","M-21-09-D-04"],
+  ["sOT0500004-01","1M COMPLETE BLADE SET 4GL100","M-21-07-F-01"],
+  ["sOT0500005-01","BLADE 4G120A/4G120","M-21-08-A-04"],
+  ["sOT0900001-01","TRANSMISSION CHAIN RK-CC-2.0/2.8","M-21-09-D-01"],
+  ["sOT1000001-01","CLUTCH CABLE (0.71M) NSM-GSM-020","M-T7-01-A-01"],
+  ["sOT1000002-01","CLUTCH CABLE (1.07M) NSM-GSM-020","M-T7-01-A-01"],
+  ["sOT1000004-01","CLUTCH COVER NSM-GSM-020","M-21-07-D-02"],
+  ["sOT1000005-01","CLUTCH SET 4G120A","M-21-08-B-02"],
+  ["sOT2000001-01","GEAR BOX NSM-GSM-020","M-T7-01-A-01"],
+  ["sOT2200001-01","HAND RUBBER (RUBBER GRIP) 4G120A","M-21-08-C-02"],
+  ["sOT3600001-01","PULLEY FOR MACHINE A180*19 RK-CC-2.0","M-21-09-B-06"],
+  ["sOT3600002-01","PULLEY FOR MACHINE A70*24 RK-CC-2.8/3.2","M-21-09-C-01"],
+  ["sOT3600003-01","PULLEY FOR MACHINE RK-CC-1.0","M-21-09-C-02"],
+  ["sOT3600004-01","PULLEY FOR MACHINE RK-CC-1.5","M-21-09-C-03"],
+  ["sOT4600001-01","BIG MUD GRIP NSM-GSM-020","M-21-07-D-03"],
+  ["sOT4600003-01","SMALL MUD GRIP NSM-GSM-020","M-21-07-D-04"],
+  ["sOT4800002-01","STRAW ROLLER DOWN RK-CC-1.5","M-21-09-C-05"],
+  ["sOT4800003-01","STRAW ROLLER DOWN RK-CC-2.0/2.8/3.2","M-21-09-C-06"],
+  ["sOT4800004-01","STRAW ROLLER TOP RK-CC-1.0","M-21-09-D-01"],
+  ["sOT4800005-01","STRAW ROLLER TOP RK-CC-1.5","M-21-09-D-02"],
+  ["sOT4800006-01","STRAW ROLLER TOP RK-CC-2.0/2.8/3.2","M-21-09-D-03"],
+  ["sOT5000001-01","TIRE COUPLING SHAFT NSM-GSM-020","M-T7-01-A-01"],
+  ["sOT5300001-01","TOOL HOLDER (20CM) NSM-GSM-020","M-T7-01-A-01"],
+  ["sOT5300002-01","TOOL HOLDER (28CM) NSM-GSM-028","M-21-08-A-01"],
+  ["sOT5300003-01","TOOL HOLDER (38CM) NSM-GSM-038","M-21-08-A-02"],
+  ["sOT5300004-01","TOOL HOLDER (48CM) NSM-GSM-048","M-21-08-A-03"],
+  ["sOT6000001-01","CONVEYER BELT (555*27) RK-CC-2.8","M-21-09-B-01"],
+  ["sOT6000002-01","CONVEYER BELT (555*34) RK-CC-3.2","M-21-09-B-05"],
+  ["sOT6600003-01","CHAFF CUTTER M (THREE PHASE)","M-21-09-B-03"],
+  ["sOT7100001-01","BIG GEAR RK-CC-1.0","M-21-09-A-04"],
+  ["sOT7100002-01","BIG GEAR RK-CC-1.5","M-21-09-A-05"],
+  ["sOT8300001-01","ENTRUSTED SPROCKET 4G120A/4G120","M-21-08-E-03"],
+  ["sOT8600001-01","TYNES (1 MACHINE 4 PCS) RK-CC-1.0","M-21-09-D-06"],
+  ["sOT8600002-01","TYNES (1 MACHINE 4 PCS) RK-CC-1.5","M-21-09-E-01"],
+  ["sOT8600003-01","DITCHING PLOW NSM-GSM-020","M-21-07-E-02"],
+  ["sOT8600004-01","TYNES (20 CM) NSM-GSM-020","M-T7-01-A-01"],
+  ["sOT8600005-01","TYNES (28 CM) NSM-GSM-028","M-T7-01-A-01"],
+  ["sOT8600006-01","TYNES (38 CM) NSM-GSM-038","M-T4-01-A-01"],
+  ["sOT8600007-01","TYNES (48 CM) NSM-GSM-048","M-T4-01-A-01"],
+  // DW – PISTON RINGS (full set)
+  ["sDW8900001-01","FAYAN PISTON RING 173F","M-01-01-B-06"],
+  ["sDW8900002-01","FAYAN PISTON RING 178F","M-04-01-C-04"],
+  ["sDW8900003-01","FAYAN PISTON RING 186F","M-05-01-E-03"],
+  ["sDW8900004-01","FAYAN PISTON RING 186FI","M-05-01-C-01"],
+  ["sDW8900006-01","PISTON ASSY 173F 0.00","M-03-08-A-02"],
+  ["sDW8900007-01","PISTON ASSY 173F 0.25","M-03-09-E-02"],
+  ["sDW8900008-01","PISTON ASSY 173F 0.50","M-03-10-A-02"],
+  ["sDW8900009-01","PISTON ASSY 178F 0.00","M-03-08-B-01"],
+  ["sDW8900010-01","PISTON ASSY 178F 0.25","M-03-10-B-01"],
+  ["sDW8900011-01","PISTON ASSY 178F 0.50","M-03-10-C-02"],
+  ["sDW8900013-01","PISTON ASSY 186F 0.00","M-03-08-C-02"],
+  ["sDW8900014-01","PISTON ASSY 186F 0.25","M-03-10-E-02"],
+  ["sDW8900015-01","PISTON ASSY 186F 0.50","M-03-11-A-02"],
+  ["sDW8900016-01","PISTON ASSY 186FA 0.00","M-03-08-D-01"],
+  ["sDW8900017-01","PISTON ASSY 186FA 0.25","M-03-11-B-01"],
+  ["sDW8900018-01","PISTON ASSY 186FA 0.50","M-03-11-C-02"],
+  ["sDW8900029-01","PISTON RING 170F 0.00","M-04-05-A-01"],
+  ["sDW8900030-01","PISTON RING 170F 0.25","M-04-05-B-02"],
+  ["sDW8900032-01","PISTON RING 173F 0.00","M-04-07-C-01"],
+  ["sDW8900033-01","PISTON RING 173F 0.25","M-04-04-A-01"],
+  ["sDW8900035-01","PISTON RING 178F 0.00","M-04-07-D-02"],
+  ["sDW8900036-01","PISTON RING 178F 0.25","M-04-04-B-02"],
+  ["sDW8900037-01","PISTON RING 178F 0.50","M-04-04-C-01"],
+  ["sDW8900038-01","PISTON RING 186F 0.00","M-04-07-E-01"],
+  ["sDW8900039-01","PISTON RING 186F 0.25","M-04-04-D-02"],
+  ["sDW8900040-01","PISTON RING 186F 0.50","M-04-05-E-01"],
+  ["sDW8900041-01","PISTON RING 186FI 0.00","M-04-04-E-01"],
+  ["sDW8900044-01","PISTON RING 186FJ 0.00","M-04-06-C-01"],
+  ["sDW8900046-01","PISTON RING 192F 0.00","M-04-06-E-01"],
+  // DW – CAMSHAFT & TIMING
+  ["sDW6300001-01","CAMSHAFT 186F/186FA","M-01-08-B-01"],
+  ["sDW6300002-01","CAMSHAFT 173F","M-01-08-C-01"],
+  ["sDW6300003-01","CAMSHAFT 178F","M-01-10-B-02"],
+  ["sDW6300004-01","CAMSHAFT 178FS","M-01-10-C-02"],
+  ["sDW6300005-01","CAMSHAFT 186FI","M-01-10-D-01"],
+  ["sDW6300006-01","CAMSHAFT 186FJ","M-01-10-E-02"],
+  ["sDW7100001-01","CAMSHAFT TIMING GEAR 170F","M-01-11-B-02"],
+  ["sDW7100002-01","CAMSHAFT TIMING GEAR 178F","M-01-11-C-01"],
+  ["sDW7100003-01","CAMSHAFT TIMING GEAR 186F-188F","M-01-11-D-02"],
+  ["sDW1200011-01","CRANKSHAFT TIMING GEAR 170F","M-01-12-D-02"],
+  ["sDW1200012-01","CRANKSHAFT TIMING GEAR 178F","M-01-13-A-02"],
+  ["sDW1200013-01","CRANKSHAFT TIMING GEAR 186F-188F","M-01-13-C-02"],
+  // DW – GASKET KITS
+  ["sDW1800010-01","ALL SET FOR GASKET 178F","M-01-06-A-01"],
+  ["sDW1800011-01","ALL SET FOR GASKET 178F-R- ULTRA CLASSIC","M-01-06-B-02"],
+  ["sDW1800012-01","ALL SET FOR GASKET 186F/FA-R- ULTRA CLASSIC","M-01-06-C-01"],
+  ["sDW1800013-01","ALL SET FOR GASKET 186FA","M-01-06-D-02"],
+  ["sDW1800026-01","GASKET KITS 170F","M-01-01-A-01"],
+  ["sDW1800027-01","GASKET KITS 173F","M-03-13-D-02"],
+  ["sDW1800019-10","CRANK CASE GASKET 173F","M-01-12-B-01"],
+  ["sDW1800020-10","CRANK CASE GASKET 178F","M-01-12-C-02"],
+  ["sDW1800021-10","CRANK CASE GASKET 186F","M-02-05-D-02"],
+  // DW – CONNECTING RODS
+  ["sDW6500001-01","CONNECTING ROD 178FA (41MM)","M-01-11-E-02"],
+  ["sDW6500002-01","CONNECTING ROD 186F (43MM)","M-01-12-E-01"],
+  ["sDW6500003-01","CONNECTING ROD 186FA (45MM)","M-01-13-B-01"],
+  ["sDW6500004-01","CONNECTING ROD ASSY 173F (35MM)","M-02-04-E-01"],
+  ["sDW6500005-01","CONNECTING ROD ASSY 178F (39MM)","M-02-05-A-02"],
+  ["sDW6500006-01","CONNECTING ROD ASSY 186FI(FB) (45MM)","M-02-05-B-01"],
+  ["sDW6500007-01","CONNECTING ROD ASSY 192F 121/46MM","M-01-12-A-01"],
+  // DW – VALVES
+  ["sDW4500001-01","INTAKE/EXHAUST VALVE 173F","M-03-03-D-03"],
+  ["sDW4500002-01","INTAKE/EXHAUST VALVE 173F (SQUARE)","M-03-03-E-01"],
+  ["sDW4500003-01","INTAKE/EXHAUST VALVE 178F","M-03-03-E-03"],
+  ["sDW4500004-01","INTAKE/EXHAUST VALVE 186F","M-04-02-A-01"],
+  ["sDW4500005-01","INTAKE/EXHAUST VALVE 186F (SQUARE)","M-04-02-A-03"],
+  ["sDW4500006-01","INTAKE/EXHAUST VALVE 186FJ","M-04-02-B-01"],
+  // DW – ROCKER ARM
+  ["sDW8200001-01","ROCKER ARM ASSY 173F","M-04-10-D-01"],
+  ["sDW8200003-01","ROCKER ARM ASSY 178F/170F","M-04-10-E-02"],
+  ["sDW8200005-01","ROCKER ARM ASSY 186F","M-04-11-A-01"],
+  ["sDW8200006-01","ROCKER ARM ASSY 186FA","M-04-12-A-01"],
+  // DW – GEARBOX / CLUTCH
+  ["sDW2000004-01","SHIFT GEAR BOX CASE 105-135 (OVAL)","M-05-05-E-01"],
+  ["sDW2000006-01","SHIFT GEAR BOX CASE 105-135 PREMIUM","M-04-12-E-01"],
+  ["sDW2000007-01","WALKING BOX BODY 105-135","M-05-08-C-02"],
+  ["sDW1000005-01","CLUTCH CORE ASSY A 105-135","M-01-04-D-01"],
+  ["sDW1000010-01","CLUTCH CORE ASSY B 105-135","M-01-04-E-01"],
+  ["sDW1000012-01","CLUTCH COVER ASSY 25 SHAFT/8 TOOTH 105-135","M-01-04-D-02"],
+  // DW – OIL SEALS
+  ["sDW3200004-10","OIL SEAL 17*40*6","M-04-04-A-02"],
+  ["sDW3200007-10","OIL SEAL (PRINCIPAL SHAFT) 25*40*7","M-04-04-B-01"],
+  ["sDW3200009-10","OIL SEAL 25*42*10","M-04-04-C-02"],
+  ["sDW3200010-10","OIL SEAL 25*42*7","M-04-05-B-01"],
+  ["sDW3200011-10","OIL SEAL 25*47*7","M-04-05-C-02"],
+  ["sDW3200012-10","OIL SEAL 30*45*8","M-04-05-E-02"],
+  ["sDW3200015-10","OIL SEAL 45*62*8","M-04-05-D-01"],
+  // DW – FUEL INJECTION PIPES
+  ["sDW7200001-02","FUEL INJECTION PIPE ASSY 170F/173F","M-02-08-C-01"],
+  ["sDW7200002-02","FUEL INJECTION PIPE ASSY 178F","M-02-08-D-02"],
+  ["sDW7200003-02","FUEL INJECTION PIPE ASSY 186F","M-02-08-E-01"],
+  ["sDW7200004-02","FUEL INJECTION PIPE ASSY 186FA","M-02-09-A-01"],
+  ["sDW7200005-02","FUEL INJECTION PIPE ASSY 186FI","M-02-10-D-01"],
+  ["sDW7200009-01","NOZZLE (FUEL INJECTOR) 170F-186F","M-02-11-E-01"],
+  ["sDW7200010-01","NOZZLE (FUEL INJECTOR) 178F CLASSIC","M-03-12-B-02"],
+  ["sDW7200011-01","NOZZLE (FUEL INJECTOR) 178F ULTRA PREMIUM","M-03-11-A-01"],
+  ["sDW7200012-01","NOZZLE (FUEL INJECTOR) 186FA CLASSIC","M-03-11-B-02"],
+  // DW – GEARS
+  ["sDW7100005-01","DOUBLE GEAR COUNTERSHAFT 105-135","M-02-07-B-02"],
+  ["sDW7100006-01","DOUBLE REVERSE GEAR 105-135","M-02-07-C-01"],
+  ["sDW7100007-01","DRIVEN UMBRELLA GEAR 105-135","M-02-07-D-01"],
+  ["sDW7100017-01","INITIATIVE GEAR 105-135","M-02-12-C-01"],
+  ["sDW7100018-01","INITIATIVE UMBRELLA GEAR 105-135","M-02-12-E-01"],
+  ["sDW7100023-01","WALKING UMBRELLA GEAR 105-135","M-01-04-A-02"],
+  // DW – BALANCE SHAFT
+  ["sDW5000001-01","BALANCE SHAFT 170F","M-01-09-C-02"],
+  ["sDW5000002-01","BALANCE SHAFT 178F","M-01-09-D-02"],
+  ["sDW5000003-01","BALANCE SHAFT 186F-188F","M-01-06-D-01"],
+  ["sDW5000010-01","COUNTERSHAFT 105-135","M-02-05-C-01"],
+  ["sDW5000011-01","COUNTERSHAFT ASSY 105-135","M-02-05-D-01"],
+  ["sDW5000015-01","HEXAGON OUTPUT SHAFT 105-135","M-02-11-D-02"],
+  ["sDW5000017-01","PRINCIPAL SHAFT 105-135","M-04-09-E-01"],
+  // DW – ELECTRIC STARTER
+  ["sDW4000004-01","ELECTRIC STARTER KIT WITH BATTERY SEAT (11 ITEMS) 173F","M-02-10-B-01"],
+  ["sDW4000005-01","ELECTRIC STARTER KIT WITH BATTERY SEAT (11 ITEMS) 178F","M-02-07-E-01"],
+  ["sDW4000006-01","ELECTRIC STARTER KIT WITH BATTERY SEAT (11 ITEMS) 186F/FA","M-02-04-A-01"],
+  ["sDW4000007-01","HAND-CRANKED STARTER 173F-192F","M-02-12-B-02"],
+  ["sDW4000010-01","RECOIL STARTER (DOUBLE CLAW) 170F","M-04-11-C-01"],
+  ["sDW4000011-01","RECOIL STARTER (DOUBLE CLAW) 173F","M-05-04-A-01"],
+  ["sDW4000012-01","RECOIL STARTER (DOUBLE CLAW) 178F","M-05-04-B-02"],
+  ["sDW4000013-01","RECOIL STARTER (DOUBLE CLAW) 186F-192F","M-05-04-C-01"],
+  ["sDW4000015-01","RECOIL STARTER (WITH CABLE AND CRANK HANDLE) 173F-192F","M-04-10-A-02"],
+  ["sDW4000018-01","STARTER REEL 178F","M-05-04-E-02"],
+  ["sDW4000019-01","STARTER REEL 186F-192F","M-01-05-C-01"],
+  // DW – FLYWHEEL
+  ["sDW1400001-01","FLY WHEEL 173F","M-02-11-A-01"],
+  ["sDW1400002-01","FLY WHEEL 186F-188F-192F","M-02-11-B-02"],
+  ["sDW1400007-01","FLYWHEEL WITHOUT GEAR 178F","M-02-11-C-01"],
+  // DW – THROTTLE & CABLES
+  ["sDW4200001-01","CONTROL LEVER ASSY (EMERGENCY STOP) 170F-192F","M-01-12-B-02"],
+  ["sDW4200002-01","CONTROL LEVER ASSY 170F-192F","M-02-04-E-02"],
+  ["sDW4200004-01","THROTTLE CABLE COMP (CROSS NAIL) 105-135","M-05-07-C-02"],
+  ["sDW4200005-01","THROTTLE CABLE COMP (VERTICAL NAIL) 105-135","M-01-05-D-01"],
+  // PW – FULL PISTON RING & ASSY SETS
+  ["sPW8900022-01","PISTON RING 168F 0.75","M-09-01-D-05"],
+  ["sPW8900025-01","PISTON RING 177F 0.00","M-09-03-E-03"],
+  ["sPW8900026-01","PISTON RING 177F 0.25","M-10-02-A-02"],
+  ["sPW8900027-01","PISTON RING 177F 0.50","M-10-02-B-03"],
+  ["sPW8900028-01","PISTON RING ASSY 168FA 0.00 (CLASSIC)","M-11-02-D-01"],
+  ["sPW8900031-01","PISTON RING ASSY 168FB 0.00 (CLASSIC)","M-11-02-E-03"],
+  ["sPW8900034-01","PISTON RING ASSY 170F 0.00 (CLASSIC)","M-11-03-B-01"],
+  ["sPW8900040-01","PISTON RING GX200(168FB) 6.5HP 0.00","M-11-03-E-01"],
+  ["sPW8900043-01","PISTON RING GX210(170F) 7HP 0.00","M-12-02-A-03"],
+  ["sPW8900046-01","PISTON RING GX390(188F) 0.00","M-12-02-C-01"],
+  ["sPW8900004-01","PISTON ASSY 168FA 0.00 CLASSIC","M-10-03-D-03"],
+  ["sPW8900007-01","PISTON ASSY 168FB 0.00 CLASSIC","M-11-02-A-01"],
+  // PW – GASKET KITS
+  ["sPW1800040-01","GASKET KITS 168F","M-11-02-A-02"],
+  ["sPW1800041-01","GASKET KITS 168FA (CLASSIC)","M-11-02-A-04"],
+  ["sPW1800042-01","GASKET KITS 168FB (CLASSIC)","M-11-02-B-02"],
+  ["sPW1800043-01","GASKET KITS 170F (CLASSIC)","M-11-02-B-04"],
+  ["sPW1800044-01","GASKET KITS 171-R- ULTRA CLASSIC","M-11-02-C-02"],
+  ["sPW1800045-01","GASKET KITS 177F","M-12-02-B-02"],
+  ["sPW1800046-01","GASKET KITS 188F","M-12-02-B-04"],
+  ["sPW1800003-01","ALL SET GASKET 170F","M-T6-01-A-01"],
+  // PW – FLYWHEEL
+  ["sPW1400001-01","FLY WHEEL (METAL) 177F","M-12-06-A-01"],
+  ["sPW1400002-01","FLY WHEEL FAN (METAL) 168F/170F","M-09-05-A-02"],
+  ["sPW1400003-01","FLY WHEEL FAN (PLASTIC BLACK) 168F CLASSIC","M-11-06-E-01"],
+  ["sPW1400004-01","FLY WHEEL FAN (PLASTIC BLACK) 170F PREMIUM","M-09-05-D-01"],
+  // PW – CONNECTING RODS
+  ["sPW6500001-01","CONNECTING ROD ASSY (PREMIUM) 177F 0.00","M-10-02-C-02"],
+  ["sPW6500004-01","CONNECTING ROD ASSY 168FA 0.00 CLASSIC","M-10-02-D-04"],
+  ["sPW6500005-01","CONNECTING ROD ASSY 168FA 0.00 PREMIUM","M-10-02-E-02"],
+  ["sPW6500009-01","CONNECTING ROD ASSY 170F 0.00 CLASSIC","M-10-03-B-02"],
+  ["sPW6500010-01","CONNECTING ROD ASSY 170F 0.00 PREMIUM","M-10-03-B-04"],
+  // PW – CAMSHAFT
+  ["sPW5000001-01","CAM SHAFT ASSY 168F/170F PREMIUM","M-09-02-A-01"],
+  ["sPW5000002-01","CAM SHAFT ASSY 170F CLASSIC","M-09-02-D-03"],
+  ["sPW6300001-01","CAMSHAFT 177F","M-09-02-B-04"],
+  // PW – CLUTCH CORE
+  ["sPW1000010-01","CLUTCH CORE ASSY A (12 TOOTH) 171","M-10-04-B-01"],
+  ["sPW1000012-01","CLUTCH CORE ASSY A (8 TOOTH) 171","M-12-04-D-01"],
+  ["sPW1000014-01","CLUTCH CORE ASSY B (12 TOOTH) 171","M-11-04-A-01"],
+  ["sPW1000016-01","CLUTCH CORE ASSY B (8 TOOTH) 171","M-11-04-B-02"],
+  ["sPW1000018-01","CLUTCH COVER ASSY (12 TOOTH) 171","M-11-04-D-01"],
+  ["sPW1000020-01","CLUTCH COVER ASSY (8 TOOTH) 171 CLASSIC","M-11-04-E-01"],
+  ["sPW1000021-01","CLUTCH COVER ASSY (8 TOOTH) 171 PREMIUM","M-12-09-E-01"],
+  // PW – GEARBOX
+  ["sPW2000003-01","GEAR BOX ASSAY 171","M-11-08-A-02"],
+  ["sPW2000004-01","SHIFT GEAR BOX CASE (4 HOLE) 171","M-10-06-B-02"],
+  ["sPW2000006-01","WALKING BOX BODY (ROUND/ 4 HOLE) 171","M-09-07-A-02"],
+  ["sPW2000007-01","WALKING BOX BODY (TRIANGLE/ 4 HOLE) 171","M-10-09-A-02"],
+  ["sPW2000008-01","WALKING BOX BODY (TRIANGLE/ 6 HOLE) 171","M-10-09-B-02"],
+  // PW – GEARS
+  ["sPW7100002-01","DOUBLE REVERSE GEAR 171","M-10-05-E-02"],
+  ["sPW7100003-01","DRIVERN UMBRELLA GEAR 171","M-09-05-A-01"],
+  ["sPW7100010-01","INITIATIVE GEAR 171","M-12-09-B-02"],
+  ["sPW7100013-01","WALKING UMBRELLA GEAR 171","M-12-05-A-02"],
+  ["sPW5000003-01","COUNTERSHAFT 171","M-11-04-B-01"],
+  ["sPW5000004-01","DOUBLE GEAR,COUNTER SHAFT 171","M-10-05-C-02"],
+  ["sPW5000005-01","HEXAGON OUTPUT SHAFT 171","M-10-04-B-02"],
+  ["sPW5000007-01","PRINCIPAL SHAFT 171","M-11-06-B-02"],
+  ["sPW5000013-01","UMBRELLA GEAR SHAFT 171","M-11-05-A-01"],
+  // PW – HANDLE / CABLES
+  ["sPW2200002-01","HANDLE BAR ASSY (FORWARD/UPPER SHIFT) 171","M-11-07-A-01"],
+  ["sPW2200003-01","HANDLE BAR ASSY (REVERSE/UPPER SHIFT) 171","M-11-07-A-02"],
+  ["sPW2200004-01","HANDLE BAR ASSY 171","M-11-08-A-01"],
+  ["sPW2200005-01","HANDLE SEAT COMPY (NEW TYPE) 171","M-11-07-E-02"],
+  ["sPW6200001-01","ANTI CLOCK WISE SPRING TYPE CLUTCH CABLE B (1.01M/BOLT SIZE 6MM) 171","M-11-05-B-01"],
+  ["sPW6200004-01","EMERGENCY STOP CABLE (1.5M) 171","M-09-05-B-02"],
+  // PW – RECOIL STARTER
+  ["sPW4000003-01","RECOIL STARTER (ANTI CLOCK WISE) 168F/170F","M-11-06-C-01"],
+  ["sPW4000004-01","RECOIL STARTER ASSY 168FA PREMIUM","M-11-08-D-02"],
+  ["sPW4000006-01","RECOIL STARTER ASSY 177F","M-11-06-D-02"],
+  ["sPW4000008-01","RECOIL STARTER ASSY A PREMIUM QUALITY 168F/170F","M-09-04-C-01"],
+  ["sPW4000009-01","RECOIL STARTER ASSY B CLASSIC QUALITY 168F/170F","M-09-04-D-02"],
+  // PW – VALVES
+  ["sPW4500004-01","INTAKE/EXHAUST VALVE 168F (CLASSIC)","M-12-06-C-01"],
+  ["sPW4500005-01","INTAKE/EXHAUST VALVE 170F (CLASSIC)","M-12-06-E-01"],
+  ["sPW4500006-01","INTAKE/EXHAUST VALVE 177F","M-11-05-E-01"],
+  ["sPW4500007-01","INTAKE/EXHAUST VALVE GX200(168FB) 6.5HP","M-11-06-B-01"],
+  ["sPW4500008-01","INTAKE/EXHAUST VALVE GX210(170F) 7HP","M-10-04-D-01"],
+  ["sPW4500009-01","INTAKE/EXHAUST VALVE GX390(188F)","M-11-08-C-02"],
+  // PW – SPARK PLUGS
+  ["sPW3800001-10","SPARK PLUG CLASSIC 168F/170F","M-10-06-E-02"],
+  ["sPW3800002-10","SPARK PLUG GX160","M-09-04-D-01"],
+  // WT – FULL WATER PUMP PARTS
+  ["sWT1100001-01","COVER ASSEMBLY, CRANKCASE 152F/154F","M-21-05-B-04"],
+  ["sWT1100002-01","CRANKCASE 152F","M-21-05-C-01"],
+  ["sWT1100003-01","CRANKCASE 154F","M-21-05-D-02"],
+  ["sWT1400001-01","FLYWHEEL (METAL) JX80","M-T3-01-A-01"],
+  ["sWT1400002-01","FLYWHEEL 152F/154F","M-21-05-C-03"],
+  ["sWT1700003-01","FUEL TANK ASSY 152F/154F","M-21-02-E-04"],
+  ["sWT3400001-01","PISTON 154F","M-21-04-C-01"],
+  ["sWT3500001-01","SHROUD 152F/154F","M-21-06-E-04"],
+  ["sWT4000001-01","RECOIL STARTER ASSY 152F/154F","M-21-04-D-02"],
+  ["sWT4000002-01","RECOIL STARTER JX80","M-21-06-A-03"],
+  ["sWT4600003-01","INLET 154F","M-21-03-A-04"],
+  ["sWT4600004-01","INLET 2 INCH","M-21-03-B-01"],
+  ["sWT4600005-01","INLET 3 INCH","M-21-03-C-01"],
+  ["sWT4600006-01","MECHANICAL SEAL 152F/154F","M-21-03-E-03"],
+  ["sWT4600009-01","SEAL MECHNICAL 2 INCH","M-21-04-B-03"],
+  ["sWT4600010-01","SEAL MECHNICAL 3 INCH","M-21-04-C-04"],
+  ["sWT5200002-01","CASING 152F/154F","M-21-03-A-02"],
+  ["sWT5200003-01","CASING 2 INCH","M-21-03-B-03"],
+  ["sWT5200004-01","CASING 3 INCH","M-21-03-C-04"],
+  ["sWT5200005-01","COVER, CASING 152F/154F","M-21-03-A-01"],
+  ["sWT5200006-01","COVER, CASING 2 INCH","M-21-03-B-02"],
+  ["sWT5200007-01","COVER, CASING 3 INCH","M-21-03-C-03"],
+  ["sWT6300001-01","CAMSHAFT 152F/154F","M-21-02-A-03"],
+  ["sWT6500001-01","CONNECTING ROD 152F/154F","M-21-02-C-03"],
+  ["sWT8000003-01","CASE VOLUTE 152F/154F","M-21-02-B-02"],
+  ["sWT8000004-01","CASE VOLUTE 2 INCH","M-21-02-C-02"],
+  ["sWT8000005-01","CASE VOLUTE 3 INCH","M-21-02-D-01"],
+  ["sWT8000006-01","GOVERNOR ASSY 152F/154F","M-21-03-D-03"],
+  ["sWT8000011-01","OUTLET 154F","M-21-03-D-04"],
+  ["sWT8000012-01","OUTLET 2 INCH","M-21-03-E-02"],
+  ["sWT8000013-01","OUTLET 3 INCH","M-21-04-A-01"],
+  ["sWT8900004-01","PISTON ASSY 152F","M-21-04-D-01"],
+  ["sWT8900007-01","PISTON RING SET 152F","M-21-01-A-06"],
+  ["sWT8900008-01","PISTON RING SET 154F","M-21-01-B-05"],
+  // BW – FULL BRUSH WEEDER
+  ["sBW0200007-01","AIR FILTER ASSY(SECOND-STAGE) RK-003-2","M-03-05-F-01"],
+  ["sBW0200008-01","AIR FILTER BASE KS02","M-F1-01-A-01"],
+  ["sBW0200009-01","AIR FILTER ELEMENT DVO150","M-F1-01-A-01"],
+  ["sBW0200010-01","AIR FILTER ELEMENT NP165","M-F1-01-A-01"],
+  ["sBW0400001-01","BELT COVER DT36V-DVO150","M-F1-01-A-01"],
+  ["sBW0400002-01","BELT COVER RK-30","M-F1-01-A-01"],
+  ["sBW0400004-01","BELT PULLY RK-30","M-F1-01-A-01"],
+  ["sBW0400005-01","BELT RK-30","M-F1-01-A-01"],
+  ["sBW0400006-01","BELT VZ610 DT36V-DVO150","M-F1-01-A-01"],
+  ["sBW0500001-01","BLADE ASSEMBLY (LEFT 2+1) KS02","M-F1-01-A-01"],
+  ["sBW0500002-01","BLADE ASSEMBLY (RIGHT 2+1) KS02","M-F1-01-A-01"],
+  ["sBW0500003-01","BLADE CPL 1 RK-30","M-F1-01-A-01"],
+  ["sBW0500004-01","BLADE CPL 2 RK-30","M-F1-01-A-01"],
+  ["sBW0500005-20","BLADE RK-003-3","M-03-01-F-03"],
+  ["sBW1000001-01","CLUTCH 63CC","M-03-01-F-04"],
+  ["sBW1000004-01","CLUTCH CABLE RK-30","M-F1-01-A-01"],
+  ["sBW1000005-01","CLUTCH DISK RK-003-3","M-03-03-F-01"],
+  ["sBW1100003-01","CRANKCASE COVER DVO150","M-F1-01-A-01"],
+  ["sBW1100004-01","LEFT CRANKCASE RK-003-3","M-03-02-F-01"],
+  ["sBW1100005-01","RIGHT CRANKCASE RK-003-3","M-03-04-F-01"],
+  ["sBW1300001-01","CYLINDER & PISTON ASSY 63CC","M-03-04-F-02"],
+  ["sBW1400001-01","BACK FLYWHEEL COVER 156F","M-F1-01-A-01"],
+  ["sBW1400002-01","FLY WHEEL 63CC","M-03-04-F-03"],
+  ["sBW1400003-01","FLYWHEEL 156F","M-F1-01-A-01"],
+  ["sBW1700001-10","DIPSTICK NP165","M-F1-01-A-01"],
+  ["sBW1700002-01","FUEL TANK ASSY 63CC","M-03-05-F-03"],
+  ["sBW1700003-01","FUEL TANK NP165","M-F1-01-A-01"],
+  ["sBW2000001-01","GEAR BOX DT36V-DVO150","M-F1-01-A-01"],
+  ["sBW2000002-01","GEARBOX KS02","M-F1-01-A-01"],
+  ["sBW2200003-01","HANDLE DT36V-DVO150","M-F1-01-A-01"],
+  ["sBW2200004-01","HANDLE KS02","M-F1-01-A-01"],
+  ["sBW2800001-01","MUFFLER 156F","M-F1-01-A-01"],
+  ["sBW2800002-01","MUFFLER 63CC","M-03-06-F-01"],
+  ["sBW2800003-01","MUFFLER DVO150","M-F1-01-A-01"],
+  ["sBW2800006-01","MUFFLER NP165","M-F1-01-A-01"],
+  ["sBW4000001-01","RECOIL STARTER 156F","M-F1-01-A-01"],
+  ["sBW4000002-01","RECOIL STARTER NP165","M-F1-01-A-01"],
+  ["sBW4000006-01","STARTER (EASY START) BLACK/GRAY 63CC","M-03-07-F-02"],
+  ["sBW5100001-01","FRONT WHEEL DT36V-DVO150","M-F1-01-A-01"],
+  ["sBW5100002-01","ROAD WHEEL KS02","M-F1-01-A-01"],
+  ["sBW5100003-01","RUBBER WHEEL WHITE RK-30","M-F1-01-A-01"],
+  ["sBW7100001-01","AXIS & OUTPUT GEAR RK-003","M-03-11-F-02"],
+  ["sBW7100002-01","BEVEL GEAR KS02","M-F1-01-A-01"],
+  ["sBW7100004-01","GEAR SET RK-003-3","M-03-11-F-04"],
+  ["sBW7100007-01","OUTER RING GEAR KS02","M-F1-01-A-01"],
+  ["sBW7100008-01","OUTPUT GEAR RK-003-3","M-03-12-F-02"],
+  ["sBW7100009-01","PLANETARY GEARS ASSEMBLY KS02","M-F1-01-A-01"],
+  ["sBW7400001-01","FENDER DT36V-DVO150","M-F1-01-A-01"],
+  ["sBW7400002-01","FENDER KS02","M-F1-01-A-01"],
+  ["sBW8500001-01","TRANSMISSION CASE SIDE COVER KS02","M-F1-01-A-01"],
+  ["sBW8500003-01","WALKING AXLE KS02","M-F1-01-A-01"],
+  ["sBW8600001-20","TYNES RK-30","M-F1-01-A-01"],
+  ["sBW8700002-01","INTAKE & EXHAUST VALVE 156F","M-F1-01-A-01"],
+  ["sBW8900002-01","PISTON ASSY DVO150","M-F1-01-A-01"],
+  ["sBW8900005-01","PISTON RING SET NP165","M-F1-01-A-01"],
+  // EA – ENGINE ATTACHMENTS / 144F / 68CC
+  ["sEA0200002-01","FILTER ASSY RK68","M-08-02-A-01"],
+  ["sEA0200004-01","AIR CLEANER ASSY 144F","M-T6-01-A-01"],
+  ["sEA0800001-01","CARBURETOR 63CC/68CC","M-08-02-A-03"],
+  ["sEA0800003-01","CARBURETOR 144F","M-T6-01-A-01"],
+  ["sEA1000001-01","CLUTCH DISK RK203","M-08-02-B-04"],
+  ["sEA1000002-01","CLUTCH DISK RK205","M-08-02-C-03"],
+  ["sEA1100001-01","CRANK CASE 144F","M-T6-01-A-01"],
+  ["sEA1300001-01","CYLINDER & PISTON ASSY RK68","M-08-02-D-01"],
+  ["sEA1700001-01","FUEL TANK ASSY 68CC","M-08-02-D-03"],
+  ["sEA2000001-01","GEAR BOX COVER RK203","M-08-02-D-04"],
+  ["sEA2000002-01","GEAR BOX COVER RK205","M-08-02-E-03"],
+  ["sEA2000003-01","GEAR BOX RK203","M-08-03-A-04"],
+  ["sEA2000004-01","GEAR BOX RK205","M-08-03-B-03"],
+  ["sEA2000005-01","GEAR SET RK203","M-08-03-A-01"],
+  ["sEA2000006-01","GEAR SET RK205","M-08-03-B-02"],
+  ["sEA2000007-01","INPUT GEAR RK203","M-08-03-A-02"],
+  ["sEA2000008-01","OUTPUT GEAR RK203","M-08-03-B-01"],
+  ["sEA2300001-01","COIL 68CC","M-08-03-C-01"],
+  ["sEA2300002-01","IGNITION STATOR 144F","M-T6-01-A-01"],
+  ["sEA2800001-01","MUFFLER 144F","M-T6-01-A-01"],
+  ["sEA3800007-10","PLUG RK68","M-08-03-D-03"],
+  ["sEA3800008-01","SPARK PLUG 144F","M-T6-01-A-01"],
+  ["sEA4000001-01","START REEL 144F","M-T6-01-A-01"],
+  ["sEA4000002-01","STARTER 144F","M-T6-01-A-01"],
+  ["sEA5000004-01","INPUT SHAFT RK205","M-08-03-C-03"],
+  ["sEA5000005-01","OUTPUT SHAFT RK203","M-08-03-D-01"],
+  ["sEA5000006-01","OUTPUT SHAFT RK205","M-08-03-C-02"],
+  ["sEA5200001-01","MAGNETO COVER 144F","M-T6-01-A-01"],
+  ["sEA6500001-01","CONNECTING ROD ASSY 144F","M-T6-01-A-01"],
+  ["sEA7100002-01","TIMING GEAR 144F","M-T6-01-A-01"],
+  ["sEA7700001-10","DIPSTICK 144F","M-T6-01-A-01"],
+  ["sEA7700002-01","OIL TANK ASSY 144F","M-T6-01-A-01"],
+  ["sEA8700001-01","INTAKE & EXHAUST VALVE 144F","M-T6-01-A-01"],
+  // WP – WALK-BEHIND POWER TILLER
+  ["sWP0400001-01","BELT PROTECTOR 800-900","M-09-07-F-01"],
+  ["sWP0900001-01","CHAIN(50 JOINTS) 500-900 CLASSIC","M-08-01-A-02"],
+  ["sWP0900002-01","CHAIN(50JOINTS) 500-900 PREMIUM","M-08-01-A-05"],
+  ["sWP0900003-01","CHAIN(52 JOINTS) 500-900 CLASSIC","M-08-01-B-02"],
+  ["sWP0900005-01","CHAIN(56 JOINTS) 500-900 CLASSIC","M-08-01-C-01"],
+  ["sWP0900007-01","DRIVEN SPROCKET (BIG) 500-900","M-09-07-B-02"],
+  ["sWP0900008-01","DRIVING SPROCKET (SMALL) 500-900","M-09-07-D-01"],
+  ["sWP1000001-01","CLUTCH CABLE (CROSS NAIL/1.15 M) 500-900","M-09-07-C-02"],
+  ["sWP1000002-01","CLUTCH CABLE WITH HAND 500-900","M-09-07-D-02"],
+  ["sWP2000001-01","DOUBLE REVERSE GEAR 500-900","M-09-07-E-02"],
+  ["sWP2000002-01","DRIVING GEAR 500-900","M-09-07-C-01"],
+  ["sWP2000003-01","GEAR BOX HOUSING 500","M-09-09-F-01"],
+  ["sWP2000004-01","THE 1ND DRIVEN GEAR 500-900 (38 TOOTH)","M-09-08-A-01"],
+  ["sWP2000005-01","THE 1ND DRIVEN GEAR 500-900 (44 TOOTH)","M-09-08-B-02"],
+  ["sWP2000006-01","THE 2ND DRIVEN GEAR 500-900 (36 TOOTH)","M-09-09-A-02"],
+  ["sWP2000007-01","THE 2ND DRIVEN GEAR 500-900 (40 TOOTH)","M-09-09-B-01"],
+  ["sWP3600002-01","DRIVING PULLEY (KEY HOLE 20MM/OUTER 85MM) 500-900","M-09-08-B-01"],
+  ["sWP3600003-01","DRIVING PULLEY (SHAFT HOLE 20MM/OUTER 85MM) 500-900","M-09-08-C-01"],
+  ["sWP3600004-01","DRIVING PULLEY COMP B (15 SMALL SHAFT HOLE/OUTER 125MM) 500-900","M-09-08-D-02"],
+  ["sWP4600004-01","HINGE FRAME COMBINATION 500-900","M-09-09-B-02"],
+  ["sWP4600005-01","LEFT/RIGHT FENDER 800-900","M-08-01-F-02"],
+  ["sWP4600007-01","SHIFT LEVER 500-900","M-09-09-E-02"],
+  ["sWP5000001-01","COUNTER SHAFT (SHAFT TYPE) 500-900","M-09-09-D-01"],
+  ["sWP5000002-01","DRIVEN SPROCKET SHAFT 500-900","M-09-09-E-01"],
+  ["sWP5000003-01","DRIVING SPROCKET SHAFT 500-900","M-09-09-C-02"],
+  ["sWP5000004-01","MAIN SHAFT (SIX SHAFT TYPE) 500-900","M-09-09-C-01"],
+  ["sWP5100001-01","FRONT WHEEL 500-900","M-09-09-F-02"],
+  ["sWP5100002-01","WHEEL AXLE (DIAMETER OF AXLE 23MM) 500-900","M-08-01-F-01"],
+  // RT – ROTARY TILLER
+  ["sRT0500001-01","6 BLADE HOLDER (BACK ROTARY) D531RT-1 23MM","M-F1-01-A-01"],
+  ["sRT0900001-01","CHAIN (56 LINKS) F6 D531RT-2 PREMIUM","M-F1-01-A-01"],
+  ["sRT1000002-01","CLUTCH FORK SHAFT ASSEMBLY D531RT-1","M-F1-01-A-01"],
+  ["sRT2000001-10","SHIFTING ARM D531RT-1","M-F1-01-A-01"],
+  ["sRT2000007-01","WALKING BOX BODY D531RT-1","M-F1-01-A-01"],
+  ["sRT5000001-01","MAIN SHAFT D531RT-1","M-F1-01-A-01"],
+  ["sRT5000006-01","COUNTER SHAFT D531RT-1","M-F1-01-A-01"],
+  ["sRT5000013-01","MAIN SHAFT D531RT-1","M-F1-01-A-01"],
+  ["sRT5000014-01","MAIN SHAFT D531RT-2","M-F1-01-A-01"],
+  ["sRT5000015-01","OUTPUT SHAFT D531RT-2","M-F1-01-A-01"],
+  ["sRT5000020-01","TRANSMISSION SHAFT D531RT-2","M-F1-01-A-01"],
+  ["sRT5200001-01","BOX COVER D531RT-2","M-F1-01-A-01"],
+  ["sRT5200004-01","SIDE COVER D531RT-1","M-F1-01-A-01"],
+  ["sRT7100001-01","DRIVE BEVEL GEAR SHAFT D531RT-2","M-F1-01-A-01"],
+  ["sRT7100003-01","DRIVEN BEVEL GEAR D531RT-1","M-F1-01-A-01"],
+  ["sRT7100004-01","DRIVEN BEVEL GEAR D531RT-2","M-F1-01-A-01"],
+  ["sRT7100005-01","DRIVEN DOUBLE GEAR D531RT-1","M-F1-01-A-01"],
+  ["sRT7100006-01","DRIVEN DOUBLE GEAR D531RT-2","M-F1-01-A-01"],
+  ["sRT7100008-01","DRIVING BEVEL GEAR D531RT-1","M-F1-01-A-01"],
+  ["sRT7100009-01","DRIVING DOUBLE GEAR D531RT-1","M-F1-01-A-01"],
+  ["sRT7100012-01","REVERSE DOUBLE GEAR D531RT-1","M-F1-01-A-01"],
+  ["sRT7100016-01","WALKING BEVEL GEAR D531RT-1","M-F1-01-A-01"],
+  ["sRT7100018-01","DRIVEN SPROCKET D531RT-2","M-F1-01-A-01"],
+  ["sRT8300003-01","DRIVE SPROCKET D531RT-2","M-F1-01-A-01"],
+  ["sRT8600001-01","DITCHER BOX ASSY D531RT-2","M-F1-01-A-01"],
+  ["sRT5000007-01","DRIVE SPROCKET SHAFT D531RT-2","M-F1-01-A-01"],
+  // SE – SEEDER
+  ["sSE0300001-01","6807 BEARING RK-A012","M-08-04-A-01"],
+  ["sSE0300002-01","6900 BEARING RK-A012","M-08-04-B-02"],
+  ["sSE0300003-01","BEARING 6815 RK-A012","M-08-04-D-02"],
+  ["sSE2000001-01","7 ANGLE GEAR RK-A012","M-08-04-A-02"],
+  ["sSE2000002-01","7 ANGLE GEAR RK-A012 (NEW)","M-08-04-C-01"],
+  ["sSE2000003-05","BIG GEAR RK-A012","M-08-04-D-01"],
+  ["sSE2000004-01","GEAR FIXED SMALL COVER RK-A012","M-08-04-B-01"],
+  ["sSE2000005-01","GEAR TRANSPARENT COVER RK-A012","M-08-04-E-01"],
+  ["sSE2000006-01","SEEDER GEAR BOX A RK-A012","M-08-04-C-02"],
+  ["sSE2000007-01","SEEDER GEAR BOX COVER RK-A012","M-08-06-C-02"],
+  ["sSE2000008-05","SMALL GEAR A RK-A012","M-08-04-E-02"],
+  ["sSE2000009-05","SMALL GEAR B RK-A012","M-08-05-B-01"],
+  ["sSE2200001-01","HANDLE ASSY RK-A012","M-08-05-A-01"],
+  ["sSE4500001-01","DUCKBILL SET (6.5 CM) RK-A012","M-08-05-A-02"],
+  ["sSE4500002-01","DUCKBILL SET (9 CM) RK-A012","M-08-05-B-02"],
+  ["sSE4600002-01","SEEDER TANK RK-A012","M-08-07-A-02"],
+  ["sSE4800003-10","SEEDS ROLLER #1 RK-A012","M-08-05-E-01"],
+  ["sSE4800004-10","SEEDS ROLLER #10 RK-A012","M-08-07-D-01"],
+  ["sSE4800005-10","SEEDS ROLLER #2 RK-A012","M-08-06-A-01"],
+  ["sSE4800006-10","SEEDS ROLLER #3 RK-A012","M-08-06-C-01"],
+  ["sSE4800007-10","SEEDS ROLLER #4 RK-A012","M-08-06-D-02"],
+  ["sSE4800008-10","SEEDS ROLLER #5 RK-A012","M-08-06-E-01"],
+  ["sSE4800009-10","SEEDS ROLLER #6 RK-A012","M-08-07-A-01"],
+  ["sSE4800010-10","SEEDS ROLLER #7 RK-A012","M-08-07-B-02"],
+  ["sSE4800011-10","SEEDS ROLLER #8 RK-A012","M-08-06-B-02"],
+  ["sSE4800012-01","SOIL-COVER ROLLER ARK-A012","M-08-08-E-01"],
+  ["sSE4800013-01","VEGETABLE SEEDS ROOLER SET RK-A012","M-08-07-E-02"],
+  ["sSE4700001-01","ADJUSTED PLATE NO.10 RK-A012","M-08-05-D-01"],
+  ["sSE4700002-01","ADJUSTED PLATE NO.7 RK-A012","M-08-06-A-02"],
+  ["sSE4700005-01","BRUSH PLATE RK-A012","M-08-08-C-01"],
+  ["sSE5300001-01","TOOL KIT RK-A012","M-08-07-C-02"],
+  // PT – MORE POWER TOOL PARTS
+  ["sPT0300001-10","BEARING 696-2Z MT-AG1000","M-22-10-B-04"],
+  ["sPT0300002-10","BEARING PT607-2RST MT-AG900","M-22-10-C-01"],
+  ["sPT0300004-10","BEARING PT608-2RST MT-AG900","M-22-10-D-02"],
+  ["sPT0300008-10","STEEL BALL C7.14 MT-RH22","M-22-10-D-01"],
+  ["sPT4100001-01","SWITCH MT-RH26","M-22-10-B-06"],
+  ["sPT4100003-05","SWITCH MT-AG1000","M-22-10-D-04"],
+  ["sPT4100004-05","SWITCH MT-AG900","M-22-10-E-02"],
+  ["sPT4100005-05","SWITCH MT-ID850","M-22-11-A-02"],
+  ["sPT4100006-05","SWITCH MT-MC1150","M-22-11-B-01"],
+  ["sPT4100007-05","SWITCH MT-MC1400","M-22-11-B-06"],
+  ["sPT4100008-05","SWITCH MT-MC1600","M-22-11-C-04"],
+  ["sPT4100009-01","SWITCH MT-RH22","M-22-11-D-03"],
+  ["sPT4600001-01","IMPACT BLOCK ASSEMBLY MT-ID850","M-22-11-C-01"],
+  ["sPT5000001-05","OUTPUT SHAFT MT-MC1150","M-22-11-B-02"],
+  ["sPT5000002-05","OUTPUT SHAFT MT-MC1400","M-22-11-C-02"],
+  ["sPT5000003-05","OUTPUT SHAFT MT-MC1600","M-22-11-C-06"],
+  ["sPT6600007-10","CARBON BRUSH SET MT-RH26","M-22-10-E-04"],
+  ["sPT6600008-10","CARBON BRUSH MT-AG1000","M-22-11-A-05"],
+  ["sPT6600009-10","CARBON BRUSH MT-MC1400","M-22-11-B-03"],
+  ["sPT6600010-10","CARBON BRUSH MT-MC1600","M-22-12-A-02"],
+  ["sPT6600012-10","CARBON BRUSH MT-AG900","M-22-12-B-01"],
+  ["sPT6600013-10","CARBON BRUSH MT-ID850","M-22-12-B-05"],
+  ["sPT6600014-10","CARBON BRUSH MT-MC1150","M-22-12-C-02"],
+  ["sPT7100003-05","BIG GEAR MT-AG1000","M-22-10-E-05"],
+  ["sPT7100004-05","BIG GEAR MT-AG900","M-22-11-B-05"],
+  ["sPT7100005-01","BIG GEAR MT-ID850","M-22-11-E-02"],
+  ["sPT7100006-05","BIG GEAR MT-MC1150","M-22-12-B-03"],
+  ["sPT7100007-05","BIG GEAR MT-MC1400","M-22-12-C-01"],
+  ["sPT7100008-05","BIG GEAR MT-MC1600","M-22-12-C-04"],
+  ["sPT8500001-10","PINION MT-AG1000","M-22-12-D-06"],
+  ["sPT8500002-10","PINION MT-AG900","M-22-12-A-04"],
+];
+
+// Build lookup map
+const skuMap = {};
+SKU_DATA.forEach(([p,n,r]) => { skuMap[p.toLowerCase()] = {part:p,name:n,rack:r}; });
+
+// ═══════════ STATE ═══════════
+let inventory = {};
+let activityLog = [];
+let currentUser = null;
+let currentPage = 1;
+let filteredData = [];
+let currentSKU = null;
+const PAGE_SIZE = 15;
+
+// ═══════════ CLOCK ═══════════
+setInterval(() => {
+  const el = document.getElementById('topClock');
+  if(el) el.textContent = new Date().toLocaleString('en-IN',{dateStyle:'short',timeStyle:'medium'});
+}, 1000);
+
+// ═══════════ LOGIN ═══════════
+document.getElementById('loginPass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+document.getElementById('loginUser').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('loginPass').focus(); });
+
+function doLogin() {
+  const u = document.getElementById('loginUser').value.trim().toLowerCase();
+  const p = document.getElementById('loginPass').value;
+  const err = document.getElementById('loginErr');
+  if(USERS[u] && USERS[u].pass === p) {
+    currentUser = {name:u, role:USERS[u].role};
+    document.getElementById('topUser').textContent = u.toUpperCase();
+    document.getElementById('topRole').textContent = USERS[u].role;
+    document.getElementById('loginScreen').classList.remove('active');
+    document.getElementById('appScreen').classList.add('active');
+    err.style.display = 'none';
+    setTimeout(() => document.getElementById('barcodeInput').focus(), 100);
+  } else {
+    err.style.display = 'block';
+    document.getElementById('loginPass').value = '';
+    document.getElementById('loginPass').focus();
+  }
+}
+
+function doLogout() {
+  currentUser = null;
+  document.getElementById('appScreen').classList.remove('active');
+  document.getElementById('loginScreen').classList.add('active');
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+  document.getElementById('loginErr').style.display = 'none';
+}
+
+// ═══════════ TAB SWITCH ═══════════
+/* switchTab overridden below */
+
+// ═══════════ SKU LOOKUP ═══════════
+function lookupSKU(val) {
+  val = val.trim();
+  const el = document.getElementById('skuResult');
+  const btn = document.getElementById('btnAdd');
+  const rackEl = document.getElementById('inputRack');
+  if(!val) {
+    el.innerHTML = '<div class="placeholder">▷ Scan a barcode or type a part number to begin...<br><span style="font-size:10px;color:#374151;">Press ENTER or click ADD after entering quantities.</span></div>';
+    el.className = 'sku-result';
+    document.getElementById('barcodeInput').className = 'scan-input';
+    btn.disabled = true; currentSKU = null; rackEl.value = ''; return;
+  }
+  const found = skuMap[val.toLowerCase()];
+  if(found) {
+    const cat = getCatInfo(found.part);
+    el.innerHTML = `
+      <div class="sku-name">${found.name}</div>
+      <div class="sku-meta">
+        <span class="sku-tag">${found.part}</span>
+        <span class="sku-rack">📍 ${found.rack}</span>
+        <span class="badge ${cat.cls}">${cat.lbl}</span>
+      </div>`;
+    el.className = 'sku-result found';
+    document.getElementById('barcodeInput').className = 'scan-input found';
+    rackEl.value = found.rack;
+    btn.disabled = false; currentSKU = found;
+  } else {
+    el.innerHTML = `<div class="placeholder" style="color:#f87171;">✖ Part not found: <b>"${val}"</b><br><span style="color:#64748b;font-size:11px;">Check spelling, or this part may not be in the database.</span></div>`;
+    el.className = 'sku-result';
+    document.getElementById('barcodeInput').className = 'scan-input notfound';
+    btn.disabled = true; currentSKU = null; rackEl.value = '';
+  }
+}
+
+function getCatInfo(part) {
+  if(part.startsWith('sBC')) return {lbl:'BC',cls:'badge-bc',name:'Brush Cutter'};
+  if(part.startsWith('sDW')) return {lbl:'DW',cls:'badge-dw',name:'Diesel Weeder'};
+  if(part.startsWith('sPW')) return {lbl:'PW',cls:'badge-pw',name:'Petrol Weeder'};
+  if(part.startsWith('sCS')) return {lbl:'CS',cls:'badge-cs',name:'Chainsaw'};
+  if(part.startsWith('sWT')) return {lbl:'WT',cls:'badge-wt',name:'Water Pump'};
+  if(part.startsWith('sBW')) return {lbl:'BW',cls:'badge-bw',name:'Brush Weeder'};
+  if(part.startsWith('sBE')) return {lbl:'BE',cls:'badge-be',name:'Bearings'};
+  if(part.startsWith('sPT')) return {lbl:'PT',cls:'badge-pt',name:'Power Tools'};
+  return {lbl:'OT',cls:'badge-ot',name:'Other'};
+}
+
+// ═══════════ ADD ITEM ═══════════
+function addItem() {
+  if(!currentSKU) return;
+  if(currentUser.role === 'VIEWER') { showToast('Viewers cannot add items.',true); return; }
+  const boxes = parseInt(document.getElementById('inputBoxes').value)||0;
+  const qty = parseInt(document.getElementById('inputQty').value)||0;
+  const rack = document.getElementById('inputRack').value.trim() || currentSKU.rack;
+  const notes = document.getElementById('inputNotes').value.trim();
+  if(qty<=0 && boxes<=0) { showToast('Enter at least 1 box or quantity.',true); return; }
+  const now = new Date().toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'});
+  if(inventory[currentSKU.part]) {
+    inventory[currentSKU.part].boxes += boxes;
+    inventory[currentSKU.part].qty += qty;
+    inventory[currentSKU.part].updated = now;
+    inventory[currentSKU.part].rack = rack;
+    if(notes) inventory[currentSKU.part].notes = notes;
+    addActivity('UPDATED', currentSKU.part, `+${boxes}B / +${qty}pc`);
+  } else {
+    inventory[currentSKU.part] = {part:currentSKU.part, name:currentSKU.name, rack, boxes, qty, notes, updated:now};
+    addActivity('ADDED', currentSKU.part, `${boxes}B / ${qty}pc`);
+  }
+  showToast('✓ Added: '+currentSKU.part);
+  document.getElementById('barcodeInput').value = '';
+  document.getElementById('inputBoxes').value = '1';
+  document.getElementById('inputQty').value = '1';
+  document.getElementById('inputRack').value = '';
+  document.getElementById('inputNotes').value = '';
+  document.getElementById('skuResult').innerHTML = '<div class="placeholder">▷ Scan a barcode or type a part number to begin...<br><span style="font-size:10px;color:#374151;">Press ENTER or click ADD after entering quantities.</span></div>';
+  document.getElementById('skuResult').className = 'sku-result';
+  document.getElementById('barcodeInput').className = 'scan-input';
+  document.getElementById('btnAdd').disabled = true;
+  currentSKU = null;
+  renderScanLog();
+  document.getElementById('barcodeInput').focus();
+}
+
+function addActivity(action, part, detail) {
+  activityLog.unshift({
+    action, part, detail,
+    user: currentUser.name,
+    time: new Date().toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})
+  });
+  if(activityLog.length > 50) activityLog.pop();
+}
+
+// ═══════════ SCAN LOG ═══════════
+function renderScanLog() {
+  const el = document.getElementById('scanLog');
+  const items = Object.values(inventory).reverse();
+  document.getElementById('logCount').textContent = items.length + ' items';
+  if(!items.length) {
+    el.innerHTML = '<div class="empty-state">No items scanned yet.<br><span style="font-size:10px;">Start scanning to see the log here.</span></div>';
+    return;
+  }
+  el.innerHTML = items.slice(0,20).map(it => {
+    const cat = getCatInfo(it.part);
+    return `<div class="log-item">
+      <div>
+        <div class="log-sku"><span class="badge ${cat.cls}">${cat.lbl}</span> ${it.part}</div>
+        <div class="log-name" title="${it.name}">${it.name}</div>
+      </div>
+      <div class="log-meta">
+        <span class="log-qty">${it.boxes}B / ${it.qty}pc</span>
+        <button class="log-del" onclick="removeItem('${it.part}')" title="Delete">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function removeItem(part) {
+  if(currentUser.role === 'VIEWER') { showToast('Viewers cannot remove items.',true); return; }
+  if(!confirm('Remove '+part+' from inventory?')) return;
+  addActivity('REMOVED', part, '');
+  delete inventory[part];
+  renderScanLog();
+  renderTable();
+  renderDashboard();
+  showToast('Removed: '+part,'info');
+}
+
+// ═══════════ INVENTORY TABLE ═══════════
+function renderTable() {
+  const search = (document.getElementById('searchInput')||{value:''}).value.toLowerCase();
+  const cat = (document.getElementById('catFilter')||{value:''}).value;
+  const sort = (document.getElementById('sortFilter')||{value:'recent'}).value;
+  filteredData = Object.values(inventory).filter(it => {
+    const ms = !search || it.part.toLowerCase().includes(search) || it.name.toLowerCase().includes(search) || it.rack.toLowerCase().includes(search);
+    const mc = !cat || it.part.startsWith(cat);
+    return ms && mc;
+  });
+  if(sort==='part') filteredData.sort((a,b)=>a.part.localeCompare(b.part));
+  else if(sort==='qty') filteredData.sort((a,b)=>b.qty-a.qty);
+  else if(sort==='name') filteredData.sort((a,b)=>a.name.localeCompare(b.name));
+  const total = filteredData.length;
+  const pages = Math.max(1, Math.ceil(total/PAGE_SIZE));
+  if(currentPage > pages) currentPage = pages;
+  const start = (currentPage-1)*PAGE_SIZE;
+  const slice = filteredData.slice(start, start+PAGE_SIZE);
+  const tbody = document.getElementById('invTableBody');
+  if(!tbody) return;
+  if(!slice.length) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#475569;padding:32px;font-size:12px;">No items found. Try adjusting your search or filter.</td></tr>';
+  } else {
+    tbody.innerHTML = slice.map((it, i) => {
+      const cat = getCatInfo(it.part);
+      const sn = start+i+1;
+      const canEdit = currentUser.role !== 'VIEWER';
+      return `<tr>
+        <td style="color:#475569;font-size:11px;">${sn}</td>
+        <td class="td-part">${it.part}</td>
+        <td class="td-name"><span class="badge ${cat.cls}">${cat.lbl}</span>${it.name}</td>
+        <td class="td-rack">📍 ${it.rack}</td>
+        <td class="td-boxes">${it.boxes}</td>
+        <td class="td-qty">${it.qty}</td>
+        <td style="font-size:11px;color:#64748b;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${it.notes||''}">${it.notes||'—'}</td>
+        <td style="font-size:10px;color:#475569;">${it.updated}</td>
+        <td>
+          ${canEdit?`<button class="pg-btn" onclick="openEdit('${it.part}')" style="margin-right:4px;font-size:10px;">EDIT</button>`:''}
+          ${canEdit?`<button class="log-del" onclick="removeItem('${it.part}')">DEL</button>`:''}
+        </td>
+      </tr>`;
+    }).join('');
+  }
+  document.getElementById('pageInfo').textContent = `Page ${currentPage} of ${pages} (${total} item${total!==1?'s':''})`;
+  document.getElementById('pgNum').textContent = currentPage;
+  document.getElementById('btnPrev').disabled = currentPage<=1;
+  document.getElementById('btnNext').disabled = currentPage>=pages;
+}
+
+function changePage(d) { currentPage += d; renderTable(); }
+
+// ═══════════ EDIT MODAL ═══════════
+function openEdit(part) {
+  const it = inventory[part];
+  if(!it) return;
+  document.getElementById('editPart').value = part;
+  document.getElementById('editPartDisplay').value = it.part;
+  document.getElementById('editName').value = it.name;
+  document.getElementById('editBoxes').value = it.boxes;
+  document.getElementById('editQty').value = it.qty;
+  document.getElementById('editRack').value = it.rack;
+  document.getElementById('editNotes').value = it.notes||'';
+  document.getElementById('editModal').classList.add('open');
+  document.getElementById('editBoxes').focus();
+}
+
+function closeModal() { document.getElementById('editModal').classList.remove('open'); }
+
+function saveEdit() {
+  const part = document.getElementById('editPart').value;
+  if(!inventory[part]) return;
+  inventory[part].boxes = parseInt(document.getElementById('editBoxes').value)||0;
+  inventory[part].qty = parseInt(document.getElementById('editQty').value)||0;
+  inventory[part].rack = document.getElementById('editRack').value.trim();
+  inventory[part].notes = document.getElementById('editNotes').value.trim();
+  inventory[part].updated = new Date().toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'});
+  addActivity('EDITED', part, inventory[part].boxes+'B / '+inventory[part].qty+'pc');
+  closeModal();
+  renderScanLog();
+  renderTable();
+  renderDashboard();
+  showToast('✓ Item updated: '+part);
+}
+
+document.getElementById('editModal').addEventListener('click', e => {
+  if(e.target === document.getElementById('editModal')) closeModal();
+});
+
+// ═══════════ DASHBOARD ═══════════
+function renderDashboard() {
+  const items = Object.values(inventory);
+  document.getElementById('statTotal').textContent = items.length;
+  document.getElementById('statBoxes').textContent = items.reduce((s,i)=>s+i.boxes,0).toLocaleString();
+  document.getElementById('statQty').textContent = items.reduce((s,i)=>s+i.qty,0).toLocaleString();
+  const racks = new Set(items.map(i=>i.rack));
+  document.getElementById('statRacks').textContent = racks.size;
+
+  const cats = {BC:{c:0,boxes:0,qty:0},DW:{c:0,boxes:0,qty:0},PW:{c:0,boxes:0,qty:0},CS:{c:0,boxes:0,qty:0},WT:{c:0,boxes:0,qty:0},BW:{c:0,boxes:0,qty:0},BE:{c:0,boxes:0,qty:0},PT:{c:0,boxes:0,qty:0},OT:{c:0,boxes:0,qty:0}};
+  items.forEach(i => {
+    const p=i.part;
+    const k = p.startsWith('sBC')?'BC':p.startsWith('sDW')?'DW':p.startsWith('sPW')?'PW':p.startsWith('sCS')?'CS':p.startsWith('sWT')?'WT':p.startsWith('sBW')?'BW':p.startsWith('sBE')?'BE':p.startsWith('sPT')?'PT':'OT';
+    cats[k].c++; cats[k].boxes+=i.boxes; cats[k].qty+=i.qty;
+  });
+
+  const catColors = {BC:'#38bdf8',DW:'#c4b5fd',PW:'#4ade80',CS:'#fb923c',WT:'#f472b6',BW:'#a3e635',BE:'#fbbf24',PT:'#2dd4bf',OT:'#94a3b8'};
+  const catNames = {BC:'BRUSH CUTTER',DW:'DIESEL WEEDER',PW:'PETROL WEEDER',CS:'CHAINSAW',WT:'WATER PUMP',BW:'BRUSH WEEDER',BE:'BEARINGS',PT:'POWER TOOLS',OT:'OTHER'};
+  document.getElementById('catBreakdown').innerHTML = Object.entries(cats).map(([k,v])=>`
+    <div class="cat-item">
+      <div class="cat-val" style="color:${catColors[k]}">${v.c}</div>
+      <div class="cat-lbl">${catNames[k]}</div>
+      <div style="font-size:9px;color:#475569;margin-top:2px;">${v.boxes}B / ${v.qty}pc</div>
+    </div>`).join('');
+
+  const rackCount = {};
+  items.forEach(i => { rackCount[i.rack] = (rackCount[i.rack]||0)+1; });
+  const topRacks = Object.entries(rackCount).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const rackEl = document.getElementById('rackBreakdown');
+  if(!topRacks.length) { rackEl.innerHTML = '<div class="empty-state">No rack data yet.</div>'; }
+  else {
+    const max = topRacks[0][1];
+    rackEl.innerHTML = topRacks.map(([r,c])=>`
+      <div class="rack-bar-row">
+        <span class="rack-label" title="${r}">${r}</span>
+        <div class="rack-bar-track"><div class="rack-bar-fill" style="width:${Math.round(c/max*100)}%"></div></div>
+        <span class="rack-count">${c}</span>
+      </div>`).join('');
+  }
+
+  const actEl = document.getElementById('activityLog');
+  if(!activityLog.length) { actEl.innerHTML = '<div class="empty-state">No activity yet.</div>'; }
+  else {
+    actEl.innerHTML = activityLog.map(a=>`
+      <div style="padding:7px 0;border-bottom:1px solid #111827;display:flex;justify-content:space-between;gap:8px;">
+        <div>
+          <span style="color:${a.action==='REMOVED'?'#f87171':a.action==='EDITED'?'#fbbf24':'#4ade80'};font-size:10px;letter-spacing:1px;">${a.action}</span>
+          <span style="color:#94a3b8;margin-left:8px;">${a.part}</span>
+          <span style="color:#475569;margin-left:6px;">${a.detail}</span>
+        </div>
+        <div style="font-size:10px;color:#475569;white-space:nowrap;">${a.user} · ${a.time}</div>
+      </div>`).join('');
+  }
+}
+
+// ═══════════ EXCEL EXPORT ═══════════
+function exportExcel() {
+  const data = Object.values(inventory);
+  if(!data.length) { showToast('No inventory to export.',true); return; }
+
+  const wb = XLSX.utils.book_new();
+  const ts = new Date().toLocaleString('en-IN');
+  const user = currentUser.name.toUpperCase();
+
+  // ── Sheet 1: Full Inventory ──
+  const invRows = [
+    ['WMS PRO — INVENTORY REPORT'],
+    ['Generated:', ts, '', 'User:', user, '', 'Total SKUs:', data.length],
+    [],
+    ['#','PART NO','ITEM NAME','CATEGORY','RACK LOCATION','BOXES','QUANTITY (PCS)','NOTES','LAST UPDATED']
+  ];
+  data.forEach((it,i) => {
+    invRows.push([i+1, it.part, it.name, getCatInfo(it.part).name, it.rack, it.boxes, it.qty, it.notes||'', it.updated]);
+  });
+  invRows.push([]);
+  invRows.push(['','','','','TOTAL', data.reduce((s,i)=>s+i.boxes,0), data.reduce((s,i)=>s+i.qty,0),'','']);
+
+  const wsInv = XLSX.utils.aoa_to_sheet(invRows);
+  wsInv['!cols'] = [{wch:5},{wch:22},{wch:55},{wch:18},{wch:18},{wch:8},{wch:14},{wch:20},{wch:20}];
+  wsInv['!merges'] = [{s:{r:0,c:0},e:{r:0,c:8}}];
+  XLSX.utils.book_append_sheet(wb, wsInv, 'Inventory');
+
+  // ── Sheet 2: Category Summary ──
+  const catTotals = {};
+  data.forEach(it => {
+    const n = getCatInfo(it.part).name;
+    if(!catTotals[n]) catTotals[n] = {items:0,boxes:0,qty:0};
+    catTotals[n].items++; catTotals[n].boxes+=it.boxes; catTotals[n].qty+=it.qty;
+  });
+  const sumRows = [
+    ['CATEGORY SUMMARY'],
+    ['Generated:', ts],
+    [],
+    ['CATEGORY','UNIQUE SKUs','TOTAL BOXES','TOTAL QTY (PCS)'],
+    ...Object.entries(catTotals).map(([k,v])=>[k,v.items,v.boxes,v.qty]),
+    [],
+    ['GRAND TOTAL',
+      Object.values(catTotals).reduce((s,v)=>s+v.items,0),
+      Object.values(catTotals).reduce((s,v)=>s+v.boxes,0),
+      Object.values(catTotals).reduce((s,v)=>s+v.qty,0)]
+  ];
+  const wsCat = XLSX.utils.aoa_to_sheet(sumRows);
+  wsCat['!cols'] = [{wch:22},{wch:14},{wch:14},{wch:16}];
+  XLSX.utils.book_append_sheet(wb, wsCat, 'Category Summary');
+
+  // ── Sheet 3: Rack Summary ──
+  const rackTotals = {};
+  data.forEach(it => {
+    if(!rackTotals[it.rack]) rackTotals[it.rack] = {items:0,boxes:0,qty:0};
+    rackTotals[it.rack].items++; rackTotals[it.rack].boxes+=it.boxes; rackTotals[it.rack].qty+=it.qty;
+  });
+  const rackRows = [
+    ['RACK LOCATION SUMMARY'],
+    ['Generated:', ts],
+    [],
+    ['RACK LOCATION','ITEM COUNT','TOTAL BOXES','TOTAL QTY (PCS)'],
+    ...Object.entries(rackTotals).sort((a,b)=>b[1].items-a[1].items).map(([r,v])=>[r,v.items,v.boxes,v.qty])
+  ];
+  const wsRack = XLSX.utils.aoa_to_sheet(rackRows);
+  wsRack['!cols'] = [{wch:20},{wch:14},{wch:14},{wch:16}];
+  XLSX.utils.book_append_sheet(wb, wsRack, 'Rack Summary');
+
+  const fname = 'WMS_Inventory_'+new Date().toISOString().slice(0,10)+'.xlsx';
+  XLSX.writeFile(wb, fname);
+  addActivity('EXPORTED', 'Excel', fname);
+  showToast('✓ Excel exported: '+fname);
+}
+
+
+// ═══════════ CAMERA SCANNER ═══════════
+let codeReader = null;
+let scannerStream = null;
+let scanTarget = 'barcode'; // 'barcode' or 'dispatch'
+
+async function openCameraScanner(target='barcode') {
+  scanTarget = target;
+  document.getElementById('cameraScanModal').classList.add('open');
+  const statusEl = document.getElementById('scannerStatus');
+  statusEl.textContent = '▷ Initializing camera...';
+  try {
+    if(typeof ZXing === 'undefined') {
+      statusEl.innerHTML = '✖ Scanner library not loaded. Please use manual entry.';
+      return;
+    }
+    codeReader = new ZXing.BrowserMultiFormatReader();
+    const devices = await codeReader.listVideoInputDevices();
+    const sel = document.getElementById('cameraSelect');
+    sel.innerHTML = '';
+    devices.forEach((d,i) => {
+      const opt = document.createElement('option');
+      opt.value = d.deviceId;
+      opt.text = d.label || 'Camera '+(i+1);
+      // prefer rear camera
+      if(d.label.toLowerCase().includes('back') || d.label.toLowerCase().includes('rear')) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    const deviceId = sel.value || undefined;
+    await startScan(deviceId);
+  } catch(e) {
+    statusEl.innerHTML = '✖ Camera error: ' + e.message;
+  }
+}
+
+async function startScan(deviceId) {
+  const video = document.getElementById('scannerVideo');
+  const statusEl = document.getElementById('scannerStatus');
+  statusEl.textContent = '▷ Point camera at barcode...';
+  try {
+    await codeReader.decodeFromVideoDevice(deviceId, video, (result, err) => {
+      if(result) {
+        const code = result.getText();
+        statusEl.innerHTML = '✓ SCANNED: <b>' + code + '</b>';
+        closeCameraScanner();
+        if(scanTarget === 'dispatch') {
+          document.getElementById('dispatchPartInput').value = code;
+          lookupDispatchPart(code);
+        } else {
+          document.getElementById('barcodeInput').value = code;
+          lookupSKU(code);
+        }
+        // Beep
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.connect(g); g.connect(ctx.destination);
+          o.frequency.value = 880;
+          g.gain.setValueAtTime(0.3, ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.3);
+          o.start(); o.stop(ctx.currentTime+0.3);
+        } catch(e){}
+      }
+    });
+  } catch(e) {
+    statusEl.innerHTML = '✖ ' + e.message;
+  }
+}
+
+async function switchCamera(deviceId) {
+  if(codeReader) codeReader.reset();
+  await startScan(deviceId);
+}
+
+function closeCameraScanner() {
+  document.getElementById('cameraScanModal').classList.remove('open');
+  if(codeReader) { codeReader.reset(); codeReader = null; }
+}
+
+// ═══════════ DISPATCH / ISSUE ═══════════
+let dispatchLog = [];
+let dispatchSKU = null;
+
+function lookupDispatchPart(val) {
+  val = val.trim();
+  const el = document.getElementById('dispatchResult');
+  const btn = document.getElementById('btnDispatch');
+  if(!val) {
+    el.innerHTML = '<div class="placeholder">▷ Enter a part number to dispatch...</div>';
+    el.className = 'sku-result'; btn.disabled = true; dispatchSKU = null; return;
+  }
+  const found = skuMap[val.toLowerCase()];
+  const inStock = found ? inventory[found.part] : null;
+  if(found && inStock) {
+    const cat = getCatInfo(found.part);
+    el.innerHTML = `
+      <div class="sku-name">${found.name}</div>
+      <div class="sku-meta">
+        <span class="sku-tag">${found.part}</span>
+        <span class="sku-rack">📍 ${found.rack}</span>
+        <span class="badge ${cat.cls}">${cat.lbl}</span>
+        <span class="sku-tag" style="color:#4ade80;background:#0a1f0f;">Stock: ${inStock.boxes}B / ${inStock.qty}pc</span>
+      </div>`;
+    el.className = 'sku-result found';
+    btn.disabled = false; dispatchSKU = found;
+  } else if(found) {
+    el.innerHTML = `<div class="placeholder" style="color:#fbbf24;">⚠ Part found but NOT in current inventory: <b>${found.part}</b></div>`;
+    el.className = 'sku-result'; btn.disabled = true; dispatchSKU = null;
+  } else {
+    el.innerHTML = `<div class="placeholder" style="color:#f87171;">✖ Part not found: <b>"${val}"</b></div>`;
+    el.className = 'sku-result'; btn.disabled = true; dispatchSKU = null;
+  }
+}
+
+function doDispatch() {
+  if(!dispatchSKU) return;
+  if(currentUser.role === 'VIEWER') { showToast('Viewers cannot dispatch items.', true); return; }
+  const boxes = parseInt(document.getElementById('dispatchBoxes').value)||0;
+  const qty = parseInt(document.getElementById('dispatchQty').value)||0;
+  const to = document.getElementById('dispatchTo').value.trim();
+  const notes = document.getElementById('dispatchNotes').value.trim();
+  if(qty<=0 && boxes<=0) { showToast('Enter at least 1 box or quantity.', true); return; }
+  const it = inventory[dispatchSKU.part];
+  if(!it) { showToast('Item not in inventory.', true); return; }
+  if(boxes > it.boxes) { showToast('Not enough boxes in stock! ('+it.boxes+' available)', true); return; }
+  if(qty > it.qty) { showToast('Not enough pieces in stock! ('+it.qty+' available)', true); return; }
+  // Deduct
+  it.boxes -= boxes;
+  it.qty -= qty;
+  it.updated = new Date().toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'});
+  // Log
+  dispatchLog.unshift({
+    part: dispatchSKU.part, name: dispatchSKU.name,
+    boxes, qty, to: to||'—', notes: notes||'—',
+    user: currentUser.name,
+    time: new Date().toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})
+  });
+  addActivity('DISPATCHED', dispatchSKU.part, '-'+boxes+'B / -'+qty+'pc → '+(to||'—'));
+  // Reset
+  document.getElementById('dispatchPartInput').value = '';
+  document.getElementById('dispatchBoxes').value = '0';
+  document.getElementById('dispatchQty').value = '1';
+  document.getElementById('dispatchTo').value = '';
+  document.getElementById('dispatchNotes').value = '';
+  document.getElementById('dispatchResult').innerHTML = '<div class="placeholder">▷ Enter a part number to dispatch...</div>';
+  document.getElementById('dispatchResult').className = 'sku-result';
+  document.getElementById('btnDispatch').disabled = true;
+  dispatchSKU = null;
+  renderDispatchLog();
+  renderScanLog();
+  renderTable();
+  checkLowStock();
+  showToast('✓ Dispatched: '+dispatchSKU?.part || 'Item');
+}
+
+function renderDispatchLog() {
+  const el = document.getElementById('dispatchLog');
+  document.getElementById('dispatchLogCount').textContent = dispatchLog.length + ' entries';
+  if(!dispatchLog.length) { el.innerHTML = '<div class="empty-state">No dispatches yet.</div>'; return; }
+  el.innerHTML = dispatchLog.slice(0,30).map(d => `
+    <div class="dispatch-log-item out">
+      <div>
+        <div class="log-sku" style="color:#fb923c;">${d.part}</div>
+        <div class="log-name" title="${d.name}">${d.name}</div>
+        <div style="font-size:9px;color:#64748b;margin-top:2px;">→ ${d.to} · ${d.notes}</div>
+      </div>
+      <div class="log-meta">
+        <span class="log-qty" style="border-color:#c2410c;color:#fdba74;">${d.boxes}B / ${d.qty}pc</span>
+        <span style="font-size:9px;color:#475569;white-space:nowrap;margin-left:4px;">${d.user}<br>${d.time}</span>
+      </div>
+    </div>`).join('');
+}
+
+// ═══════════ LOW STOCK ═══════════
+let lowStockThreshold = 5;
+
+function checkLowStock() {
+  const items = Object.values(inventory).filter(i => i.qty > 0 && i.qty <= lowStockThreshold);
+  const banner = document.getElementById('lowStockBanner');
+  const countEl = document.getElementById('lowStockCount');
+  if(items.length > 0) {
+    banner.classList.add('show');
+    countEl.textContent = items.length;
+  } else {
+    banner.classList.remove('show');
+  }
+}
+
+function showLowStock() {
+  // Switch to admin tab and scroll to low stock section
+  const adminBtn = document.getElementById('adminTabBtn');
+  if(adminBtn && currentUser.role === 'ADMIN') {
+    adminBtn.click();
+    setTimeout(() => {
+      const el = document.getElementById('lowStockTable');
+      if(el) el.scrollIntoView({behavior:'smooth'});
+    }, 100);
+  } else {
+    // Show in a toast list
+    const items = Object.values(inventory).filter(i => i.qty > 0 && i.qty <= lowStockThreshold);
+    showToast('Low stock: '+items.slice(0,3).map(i=>i.part).join(', ')+(items.length>3?'...':''), 'info');
+  }
+}
+
+// ═══════════ ADMIN FUNCTIONS ═══════════
+function renderUserList() {
+  const el = document.getElementById('userList');
+  if(!el) return;
+  el.innerHTML = Object.entries(USERS).map(([u, d]) => `
+    <div class="user-row">
+      <div>
+        <div class="user-name">${u.toUpperCase()}</div>
+        <span class="user-role-badge role-${d.role.toLowerCase()}">${d.role}</span>
+      </div>
+      <div class="user-actions">
+        ${u!=='admin'?`<button class="btn-user-action btn-user-del" onclick="deleteUser('${u}')">DEL</button>`:'<span style="font-size:10px;color:#475569;">PROTECTED</span>'}
+      </div>
+    </div>`).join('');
+}
+
+function addUser() {
+  const uname = document.getElementById('newUsername').value.trim().toLowerCase();
+  const pass = document.getElementById('newPassword').value;
+  const role = document.getElementById('newRole').value;
+  if(!uname || !pass) { showToast('Username and password required.', true); return; }
+  if(USERS[uname]) { showToast('Username already exists.', true); return; }
+  if(uname.length < 3) { showToast('Username must be at least 3 characters.', true); return; }
+  USERS[uname] = {pass, role};
+  document.getElementById('newUsername').value = '';
+  document.getElementById('newPassword').value = '';
+  renderUserList();
+  addActivity('USER_ADDED', uname, role);
+  showToast('✓ User added: '+uname.toUpperCase());
+}
+
+function deleteUser(uname) {
+  if(!confirm('Delete user "'+uname+'"?')) return;
+  if(uname === currentUser.name) { showToast('Cannot delete yourself.', true); return; }
+  delete USERS[uname];
+  renderUserList();
+  addActivity('USER_DELETED', uname, '');
+  showToast('User removed: '+uname, 'info');
+}
+
+function renderAdminStats() {
+  const el = document.getElementById('adminStats');
+  if(!el) return;
+  const items = Object.values(inventory);
+  const low = items.filter(i => i.qty > 0 && i.qty <= lowStockThreshold).length;
+  el.innerHTML = `
+    <div class="stat-mini-card"><div class="stat-mini-val" style="color:#38bdf8">${items.length}</div><div class="stat-mini-lbl">SKUs</div></div>
+    <div class="stat-mini-card"><div class="stat-mini-val" style="color:#4ade80">${items.reduce((s,i)=>s+i.qty,0).toLocaleString()}</div><div class="stat-mini-lbl">TOTAL PCS</div></div>
+    <div class="stat-mini-card"><div class="stat-mini-val" style="color:#fbbf24">${low}</div><div class="stat-mini-lbl">LOW STOCK</div></div>
+    <div class="stat-mini-card"><div class="stat-mini-val" style="color:#f87171">${dispatchLog.length}</div><div class="stat-mini-lbl">DISPATCHED</div></div>
+    <div class="stat-mini-card"><div class="stat-mini-val" style="color:#c4b5fd">${Object.keys(USERS).length}</div><div class="stat-mini-lbl">USERS</div></div>
+  `;
+}
+
+function renderLowStockTable() {
+  const el = document.getElementById('lowStockTable');
+  if(!el) return;
+  const items = Object.values(inventory).filter(i => i.qty <= lowStockThreshold);
+  if(!items.length) { el.innerHTML = '<div class="empty-state">No low stock items. All good! ✓</div>'; return; }
+  el.innerHTML = `<table class="inv-table" style="margin-top:0"><thead><tr>
+    <th>PART NO</th><th>ITEM NAME</th><th>RACK</th><th>BOXES</th><th>QTY (PCS)</th><th>STATUS</th>
+  </tr></thead><tbody>` +
+  items.sort((a,b)=>a.qty-b.qty).map(it => {
+    const cat = getCatInfo(it.part);
+    return `<tr>
+      <td class="td-part">${it.part}</td>
+      <td class="td-name"><span class="badge ${cat.cls}">${cat.lbl}</span>${it.name}</td>
+      <td class="td-rack">📍 ${it.rack}</td>
+      <td class="td-boxes">${it.boxes}</td>
+      <td class="td-qty" style="color:${it.qty===0?'#ef4444':'#fbbf24'}!important">${it.qty}</td>
+      <td><span class="low-stock-badge">${it.qty===0?'OUT OF STOCK':'LOW STOCK'}</span></td>
+    </tr>`;
+  }).join('') + '</tbody></table>';
+}
+
+function renderFullActivityLog() {
+  const el = document.getElementById('fullActivityLog');
+  if(!el) return;
+  if(!activityLog.length) { el.innerHTML = '<div class="empty-state">No activity yet.</div>'; return; }
+  el.innerHTML = activityLog.map(a => `
+    <div style="padding:7px 0;border-bottom:1px solid #111827;display:flex;justify-content:space-between;gap:8px;">
+      <div>
+        <span style="color:${a.action==='REMOVED'||a.action==='DISPATCHED'?'#f87171':a.action==='EDITED'||a.action==='USER_DELETED'?'#fbbf24':'#4ade80'};font-size:10px;letter-spacing:1px;">${a.action}</span>
+        <span style="color:#94a3b8;margin-left:8px;">${a.part}</span>
+        <span style="color:#475569;margin-left:6px;">${a.detail}</span>
+      </div>
+      <div style="font-size:10px;color:#475569;white-space:nowrap;">${a.user} · ${a.time}</div>
+    </div>`).join('');
+}
+
+function setLowStockThreshold() {
+  const val = prompt('Set low stock threshold (items with qty ≤ this will be flagged):', lowStockThreshold);
+  if(val === null) return;
+  const n = parseInt(val);
+  if(isNaN(n) || n < 0) { showToast('Invalid threshold value.', true); return; }
+  lowStockThreshold = n;
+  document.getElementById('thresholdDisplay').textContent = n;
+  checkLowStock();
+  renderLowStockTable();
+  showToast('✓ Threshold set to: '+n, 'info');
+}
+
+function adminChangePassword() {
+  document.getElementById('changePwModal').classList.add('open');
+  document.getElementById('cpCurrent').value = '';
+  document.getElementById('cpNew').value = '';
+  document.getElementById('cpConfirm').value = '';
+  setTimeout(() => document.getElementById('cpCurrent').focus(), 100);
+}
+
+function closePwModal() { document.getElementById('changePwModal').classList.remove('open'); }
+
+function savePassword() {
+  const curr = document.getElementById('cpCurrent').value;
+  const nw = document.getElementById('cpNew').value;
+  const conf = document.getElementById('cpConfirm').value;
+  if(USERS[currentUser.name].pass !== curr) { showToast('Current password is incorrect.', true); return; }
+  if(nw.length < 6) { showToast('New password must be at least 6 characters.', true); return; }
+  if(nw !== conf) { showToast('Passwords do not match.', true); return; }
+  USERS[currentUser.name].pass = nw;
+  closePwModal();
+  addActivity('PW_CHANGED', currentUser.name, '');
+  showToast('✓ Password updated successfully.');
+}
+
+function adminClearDispatch() {
+  if(!confirm('Clear ALL dispatch log entries? This cannot be undone.')) return;
+  dispatchLog = [];
+  renderDispatchLog();
+  renderAdminStats();
+  showToast('Dispatch log cleared.', 'info');
+}
+
+function adminClearAll() {
+  if(!confirm('⚠ CLEAR ALL INVENTORY DATA? This is irreversible.')) return;
+  if(!confirm('Are you absolutely sure? All stock data will be lost!')) return;
+  inventory = {};
+  renderScanLog();
+  renderTable();
+  renderDashboard();
+  renderAdminStats();
+  renderLowStockTable();
+  checkLowStock();
+  addActivity('CLEARED_ALL', 'INVENTORY', '');
+  showToast('All inventory cleared.', 'info');
+}
+
+function importInventoryPrompt() {
+  document.getElementById('importFile').click();
+}
+
+function handleImportFile(input) {
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = JSON.parse(e.target.result);
+      if(!Array.isArray(data)) throw new Error('Expected JSON array');
+      let count = 0;
+      data.forEach(row => {
+        if(row.part && row.name) {
+          inventory[row.part] = {
+            part: row.part, name: row.name,
+            rack: row.rack || '—', boxes: parseInt(row.boxes)||0,
+            qty: parseInt(row.qty)||0, notes: row.notes||'',
+            updated: new Date().toLocaleString('en-IN',{dateStyle:'short',timeStyle:'short'})
+          };
+          count++;
+        }
+      });
+      renderScanLog(); renderTable(); renderDashboard(); renderAdminStats();
+      renderLowStockTable(); checkLowStock();
+      addActivity('IMPORTED', count+' items', file.name);
+      showToast('✓ Imported '+count+' items from '+file.name);
+    } catch(err) {
+      showToast('Import failed: '+err.message, true);
+    }
+    input.value = '';
+  };
+  reader.readAsText(file);
+}
+
+function exportDispatchLog() {
+  if(!dispatchLog.length) { showToast('No dispatch records to export.', true); return; }
+  const wb = XLSX.utils.book_new();
+  const rows = [
+    ['WMS PRO — DISPATCH LOG'],
+    ['Generated:', new Date().toLocaleString('en-IN'), '', 'User:', currentUser.name.toUpperCase()],
+    [],
+    ['TIME','PART NO','ITEM NAME','BOXES OUT','QTY OUT','ISSUED TO','NOTES','BY USER']
+  ];
+  dispatchLog.forEach(d => rows.push([d.time, d.part, d.name, d.boxes, d.qty, d.to, d.notes, d.user]));
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [{wch:18},{wch:22},{wch:50},{wch:10},{wch:10},{wch:20},{wch:25},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Dispatch Log');
+  XLSX.writeFile(wb, 'WMS_Dispatch_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  showToast('✓ Dispatch log exported.');
+}
+
+// ═══════════ EXTEND switchTab FOR NEW TABS ═══════════
+const _origSwitchTab = switchTab;
+function switchTab(tab, el) {
+  ['scan','inventory','dashboard','dispatch','admin'].forEach(t => {
+    const tabEl = document.getElementById('tab-'+t);
+    if(tabEl) tabEl.style.display = t===tab ? '' : 'none';
+  });
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  if(el) el.classList.add('active');
+  if(tab==='inventory') { currentPage=1; renderTable(); }
+  if(tab==='dashboard') renderDashboard();
+  if(tab==='dispatch') renderDispatchLog();
+  if(tab==='admin') {
+    renderUserList();
+    renderAdminStats();
+    renderLowStockTable();
+    renderFullActivityLog();
+  }
+}
+
+// ═══════════ EXTEND LOGIN / LOGOUT ═══════════
+const _origDoLogin = doLogin;
+function doLogin() {
+  const u = document.getElementById('loginUser').value.trim().toLowerCase();
+  const p = document.getElementById('loginPass').value;
+  const err = document.getElementById('loginErr');
+  if(USERS[u] && USERS[u].pass === p) {
+    currentUser = {name:u, role:USERS[u].role};
+    document.getElementById('topUser').textContent = u.toUpperCase();
+    document.getElementById('topRole').textContent = USERS[u].role;
+    document.getElementById('loginScreen').classList.remove('active');
+    document.getElementById('appScreen').classList.add('active');
+    err.style.display = 'none';
+    // Show admin tab only for admins
+    const adminBtn = document.getElementById('adminTabBtn');
+    if(adminBtn) adminBtn.style.display = currentUser.role==='ADMIN' ? '' : 'none';
+    setTimeout(() => document.getElementById('barcodeInput').focus(), 100);
+  } else {
+    err.style.display = 'block';
+    document.getElementById('loginPass').value = '';
+    document.getElementById('loginPass').focus();
+  }
+}
+
+// ═══════════ PATCH addItem TO CHECK LOW STOCK ═══════════
+const _origAddItem = addItem;
+function addItem() {
+  _origAddItem();
+  checkLowStock();
+}
+
+// ═══════════ PATCH removeItem TO CHECK LOW STOCK ═══════════
+const _origRemove = removeItem;
+function removeItem(part) {
+  _origRemove(part);
+  checkLowStock();
+}
+
+// ═══════════ ADD CAMERA BUTTON TO DISPATCH TAB ═══════════
+window.addEventListener('DOMContentLoaded', () => {
+  const dInput = document.getElementById('dispatchPartInput');
+  if(dInput) {
+    const btn = document.createElement('button');
+    btn.className = 'btn-scan-camera';
+    btn.style.marginBottom = '10px';
+    btn.innerHTML = '📷 SCAN WITH CAMERA';
+    btn.onclick = () => openCameraScanner('dispatch');
+    dInput.closest('.scan-input-wrap').before(btn);
+  }
+});
+
+// Close change password modal on overlay click
+document.getElementById('changePwModal').addEventListener('click', e => {
+  if(e.target === document.getElementById('changePwModal')) closePwModal();
+});
+
+// ═══════════ TOAST ═══════════
+let toastTimer;
+function showToast(msg, type=false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast' + (type===true?' error':type==='info'?' info':'');
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.style.display='none', 3000);
+}
+</script>
+
+<!-- ── CAMERA SCANNER MODAL ── -->
+<div class="scanner-modal" id="cameraScanModal">
+  <div style="font-size:11px;color:#64748b;letter-spacing:3px;margin-bottom:8px;">BARCODE SCANNER</div>
+  <div class="scanner-box">
+    <video id="scannerVideo" autoplay muted playsinline></video>
+    <div class="scanner-overlay">
+      <div class="scanner-line"></div>
+      <div class="scanner-corner tl"></div>
+      <div class="scanner-corner tr"></div>
+      <div class="scanner-corner bl"></div>
+      <div class="scanner-corner br"></div>
+    </div>
+  </div>
+  <div class="scanner-status" id="scannerStatus">▷ Point camera at barcode...</div>
+  <div style="display:flex;gap:10px;margin-top:4px;">
+    <select id="cameraSelect" class="filter-select" onchange="switchCamera(this.value)" style="flex:1"></select>
+    <button class="btn-scanner-close" onclick="closeCameraScanner()">✕ CLOSE</button>
+  </div>
+</div>
+
+<!-- ── CHANGE PASSWORD MODAL ── -->
+<div class="modal-overlay" id="changePwModal">
+  <div class="modal">
+    <div class="modal-title">CHANGE PASSWORD</div>
+    <div class="scan-input-wrap">
+      <label>CURRENT PASSWORD</label>
+      <input type="password" id="cpCurrent" class="scan-input" placeholder="Enter current password">
+    </div>
+    <div class="scan-input-wrap">
+      <label>NEW PASSWORD</label>
+      <input type="password" id="cpNew" class="scan-input" placeholder="Enter new password">
+    </div>
+    <div class="scan-input-wrap">
+      <label>CONFIRM NEW PASSWORD</label>
+      <input type="password" id="cpConfirm" class="scan-input" placeholder="Confirm new password">
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closePwModal()">CANCEL</button>
+      <button class="btn-save" onclick="savePassword()">CHANGE PASSWORD</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
